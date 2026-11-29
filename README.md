@@ -334,8 +334,27 @@ new request starts, and when Jarvis stops. Pick a voice with
 4. You see the transcript in an editable box. Nothing runs until you press Run;
    then it's a normal request, with the normal planner, policy and confirmations.
 
-Nothing listens before you press the shortcut: there's no wake word. Audio
-stays in memory and is never written to disk. In a terminal, `jarvis listen`
+**Spoken follow-ups.** When a spoken request gets a question back ("Which
+app should I open?"), Jarvis says the question, waits until it has finished
+speaking, and listens for your answer without the shortcut. You see the answer
+in the same editable box before it runs. If nothing is heard or the microphone
+fails, Jarvis asks for a typed answer; Cancel ends the conversation. Typed
+requests keep typed answers. Turn it off with `[voice] spoken_follow_ups =
+false`.
+
+**Other languages.** Set `[voice] language` to a code Whisper knows (`"hi"`,
+`"fr"`, `"es"`, …) or `"auto"`, then run `jarvis voice download` again: any
+language other than English uses Whisper's multilingual base model (60 MB,
+pinned with its SHA-256). Jarvis replies in the language you used, and spoken
+replies pick an installed voice for that language (for example Lekha for
+Hindi, Amélie for French) unless `[voice] voice` names one. Tool arguments
+stay in English, so dates, times and app names still parse ("कल सुबह 9 बजे"
+becomes a reminder for tomorrow at 9 AM). The instant phrasings and the
+confirmation wording are English.
+
+Nothing listens before you press the shortcut: there's no wake word (a "Hey
+Jarvis" option is on the roadmap, off by default). Audio stays in memory and
+is never written to disk. In a terminal, `jarvis listen`
 and `jarvis shell --voice` work the same way (Enter stops recording, then
 `[Y]es / [e]dit / [n]o`). `jarvis voice listen` only prints what it heard.
 
@@ -578,7 +597,7 @@ Key settings:
 | `[shortcuts]` | `trusted` (none: every run asks), `timeout_seconds` (60) |
 | `[weather]` | `location` (empty: Jarvis asks), `units` (`celsius` or `fahrenheit`), `timeout_seconds` (10) |
 | `[timers]` | `path` (`timers.sqlite3` next to memory), `sound` (`Glass`, any name in `/System/Library/Sounds`) |
-| `[voice]` | `speak_replies` (false), `voice`, `rate`, `max_spoken_chars` (300); `push_to_talk` (false), `push_to_talk_hotkey` (`ctrl+option+cmd+k`), `stt_model_path`, `language` (`en`), `max_record_seconds` (15), `silence_seconds` (1.5), `stt_use_gpu` (false) |
+| `[voice]` | `speak_replies` (false), `voice` (empty: the system voice, or one for `language`), `rate`, `max_spoken_chars` (300); `push_to_talk` (false), `push_to_talk_hotkey` (`ctrl+option+cmd+k`), `stt_model_path`, `language` (`en`; another code or `auto` uses the multilingual model), `max_record_seconds` (15), `silence_seconds` (1.5), `spoken_follow_ups` (true), `stt_use_gpu` (false) |
 
 An existing `config.toml` that lists `enabled_tools` keeps its list: add
 `"memory.*"`, `"shortcuts.*"`, `"system.*"`, `"music.*"`, `"weather.*"`,
@@ -771,6 +790,11 @@ with no platform adapter, evidence that the core is portable).
   the Mac).
 * Music plays your library only (AppleScript can't search the Apple Music
   catalogue), so "play some jazz" plays the first matching library song.
+* Spoken follow-ups and other languages weren't tried with a live microphone:
+  follow-ups are tested with a scripted recording worker, other-language
+  planning with the real model (Spanish, French and Hindi eval cases), and
+  the voice choice against this Mac's installed voices. The multilingual
+  speech model hasn't been downloaded or run here.
 * Push-to-talk wasn't tested with a live microphone. The recording code is
   exercised with scripted workers and transcription with synthesized speech,
   but macOS may refuse the microphone to the background service (see
@@ -858,8 +882,9 @@ lists what each one added. Next, towards Siri-style features (re-run
   through `llama-server`, reaching the Mac only through Jarvis's tools.
 * **Personal apps, next steps:** phone and FaceTime calls, replying to the
   last message, reading messages and mail, editing and deleting events.
-* **Phase 10, voice:** "Hey Jarvis" (off by default until its battery cost is
-  measured), follow-up questions, other languages.
+* **"Hey Jarvis"**, off by default until its battery cost is measured. The
+  likely engine is openWakeWord, which only listens for the phrase and never
+  transcribes other speech.
 * **Phase 11, n8n** for online services, and commands from your iPhone.
 
 * **Windows**, milestones W0–W6 in [`docs/WINDOWS.md`](docs/WINDOWS.md),
