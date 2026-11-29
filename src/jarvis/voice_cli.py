@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+import logging
 import select
 import sys
 import threading
@@ -15,13 +16,15 @@ from jarvis.errors import JarvisError
 from jarvis.platforms.base import PlatformAdapter
 from jarvis.voice.listen import Transcript, VoiceInput, VoiceSettings
 from jarvis.voice.models import stt_model_for
-from jarvis.voice.speech import SpeechOutput
+from jarvis.voice.speech import SpeechOutput, voice_for_language
 
 EXIT_OK, EXIT_ERROR, EXIT_NOT_DONE = 0, 1, 3
 
 InputFn = Callable[[str], str]
 # Waits until the user presses Enter or ``finished`` is set; True if Enter was pressed.
 EnterWaiter = Callable[[threading.Event], bool]
+
+log = logging.getLogger(__name__)
 
 
 def _print_error(exc: JarvisError) -> None:
@@ -34,8 +37,20 @@ def _print_error(exc: JarvisError) -> None:
 
 
 def speaker_for(config: JarvisConfig, platform: PlatformAdapter) -> SpeechOutput:
+    """The configured voice; with none set, one for [voice] language (other than English)."""
     voice = config.voice
-    return platform.speech_output(voice.voice or None, voice.rate or None)
+    speaker = platform.speech_output(voice.voice or None, voice.rate or None)
+    if voice.voice or voice.language in ("en", "auto"):
+        return speaker
+    try:
+        chosen = voice_for_language(speaker.voices(), voice.language)
+    except JarvisError as exc:
+        log.warning("Couldn't list voices (%s); using the system voice", exc.message)
+        return speaker
+    if chosen is None:
+        log.warning("No installed voice for language %r; using the system voice", voice.language)
+        return speaker
+    return platform.speech_output(chosen, voice.rate or None)
 
 
 def voices(config: JarvisConfig, platform: PlatformAdapter, language: str | None) -> int:

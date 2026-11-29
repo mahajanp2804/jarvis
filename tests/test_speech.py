@@ -211,3 +211,38 @@ def test_voice_commands(cli_platform: FakeSpeaker, capsys: pytest.CaptureFixture
     assert cli_platform.said == ["hello there"] and cli_platform.voice is None
     assert cli.main(["voice", "say", "--voice", "Tara", "hi"]) == cli.EXIT_OK
     assert cli_platform.said[-1] == "hi" and cli_platform.voice == "Tara"
+
+
+def test_voice_for_language() -> None:
+    from jarvis.voice.speech import voice_for_language
+
+    voices = [Voice("Samantha", "en_US"), Voice("Lekha", "hi_IN"), Voice("Amélie", "fr-CA")]
+    assert voice_for_language(voices, "hi") == "Lekha"
+    assert voice_for_language(voices, "fr") == "Amélie"
+    assert voice_for_language(voices, "ja") is None
+    assert voice_for_language(voices, "auto") is None
+
+
+def test_other_languages_get_a_voice_unless_one_is_set(monkeypatch: pytest.MonkeyPatch) -> None:
+    from jarvis import voice_cli
+    from jarvis.config import JarvisConfig
+
+    chosen: list[str | None] = []
+    speaker = FakeSpeaker()
+    platform = FakePlatform()
+
+    def speech_output(voice: str | None = None, rate: int | None = None) -> FakeSpeaker:
+        chosen.append(voice)
+        return speaker
+
+    monkeypatch.setattr(platform, "speech_output", speech_output)
+    french = JarvisConfig.model_validate({"voice": {"language": "fr"}})
+    voice_cli.speaker_for(french, platform)
+    assert chosen == [None, "Amélie"]
+    chosen.clear()
+    voice_cli.speaker_for(
+        JarvisConfig.model_validate({"voice": {"language": "fr", "voice": "Thomas"}}), platform
+    )
+    voice_cli.speaker_for(JarvisConfig(), platform)  # English: the system voice
+    voice_cli.speaker_for(JarvisConfig.model_validate({"voice": {"language": "ja"}}), platform)
+    assert chosen == ["Thomas", None, None]  # none installed for Japanese: the system voice

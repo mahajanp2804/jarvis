@@ -32,6 +32,17 @@ class Voice:
     language: str
 
 
+def voice_for_language(voices: list[Voice], language: str) -> str | None:
+    """An installed voice for ``language`` ("hi" -> a hi_IN voice), or None."""
+    if language in ("", "auto"):
+        return None
+    code = language.lower()
+    for voice in voices:
+        if voice.language.lower().replace("-", "_").split("_")[0] == code:
+            return voice.name
+    return None
+
+
 class SpeechOutput(ABC):
     """Text-to-speech that runs in the background."""
 

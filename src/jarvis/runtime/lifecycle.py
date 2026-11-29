@@ -286,7 +286,9 @@ class Daemon:
         if not voice.speak_replies:
             return None
         try:
-            return self.platform.speech_output(voice.voice or None, voice.rate or None)
+            from jarvis.voice_cli import speaker_for  # picks a voice for [voice] language
+
+            return speaker_for(self.config, self.platform)
         except JarvisError as exc:  # keep running without speech
             log.error("Spoken replies unavailable: %s", exc.message)
             return None
