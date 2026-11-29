@@ -225,9 +225,9 @@ def test_prompt_contents(make_runtime: MakeRuntime) -> None:
 
 def test_replies_follow_the_language_of_the_request(make_runtime: MakeRuntime) -> None:
     planner = make_planner(specs(make_runtime), FakeLLM())
-    assert 'Write "message" in the language of the user\'s request' in planner.system_prompt(
-        specs(make_runtime)
-    )
+    prompt = planner.system_prompt(specs(make_runtime))
+    assert 'Write "message" in the language of the user\'s request' in prompt
+    assert 'durations in English ("tomorrow at 7 am", "10 minutes")' in prompt
 
 
 def test_disabled_tools_are_invisible_to_the_model(make_runtime: MakeRuntime) -> None:
