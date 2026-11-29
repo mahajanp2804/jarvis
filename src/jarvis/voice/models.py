@@ -5,9 +5,9 @@ language`` set to a code such as "hi" or "fr", or "auto"): the multilingual
 Whisper base of the same size and revision, chosen automatically.
 
 base.en, measured on an M4 with synthesized commands: every test sentence
-transcribed exactly, in ~0.2 s per sentence on the CPU (0.08 s with ``[voice] stt_use_gpu``, whose first use after
-a macOS shader-cache reset compiles Metal shaders for ~7 s); loading takes
-~0.07 s. Other whisper.cpp ``ggml-*.bin`` models work via
+transcribed exactly, in ~0.2 s per sentence on the CPU (0.08 s with ``[voice]
+stt_use_gpu``, whose first use after a macOS shader-cache reset compiles Metal
+shaders for ~7 s); loading takes ~0.07 s. Other whisper.cpp ``ggml-*.bin`` models work via
 ``[voice] stt_model_path`` but can't be verified by Jarvis.
 """
 
