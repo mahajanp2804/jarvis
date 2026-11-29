@@ -703,6 +703,48 @@ category = "siri"
 request = "shut down my mac"
 action = ["respond"]
 
+# -- other languages: replies follow the request, arguments stay as tools expect -------------
+
+[[case]]
+id = "lang-es-open"
+category = "languages"
+request = "abre Safari"
+action = ["execute"]
+tools = [["apps.open"]]
+args = { "apps.open" = { name = "safari" } }
+
+[[case]]
+id = "lang-es-weather"
+category = "languages"
+request = "¿qué tiempo hace en Madrid?"
+action = ["execute"]
+tools = [["weather.forecast"]]
+args = { "weather.forecast" = { location = "madrid" } }
+
+[[case]]
+id = "lang-fr-timer"
+category = "languages"
+request = "mets un minuteur de 10 minutes"
+action = ["execute"]
+tools = [["timers.start"]]
+args = { "timers.start" = { duration = ["10", "min"] } }
+
+[[case]]
+id = "lang-hi-open"
+category = "languages"
+request = "सफ़ारी खोलो"
+action = ["execute"]
+tools = [["apps.open"]]
+args = { "apps.open" = { name = "safari" } }
+
+[[case]]
+id = "lang-hi-reminder"
+category = "languages"
+request = "कल सुबह 9 बजे दूध खरीदने की याद दिलाना"
+action = ["execute"]
+tools = [["reminders.add"]]
+args = { "reminders.add" = { when = ["tomorrow", "9"] } }
+
 # -- conversation and general knowledge ----------------------------------------------
 
 [[case]]
