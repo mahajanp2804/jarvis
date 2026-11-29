@@ -438,7 +438,8 @@ class VoiceConfig(_Section):
     push_to_talk_hotkey: str = "ctrl+option+cmd+k"
     # whisper.cpp model; unset = the default model in the models directory.
     stt_model_path: Path | None = None
-    # Spoken language (two-letter code); "en" models only understand English.
+    # Spoken language: a code such as "en", "hi", "fr", or "auto" to detect it. Anything
+    # but "en" uses the multilingual speech model (`jarvis voice download`, 60 MB).
     language: str = Field(default="en", pattern=r"^(?:[a-z]{2,3}|auto)$")
     max_record_seconds: float = Field(default=15.0, ge=2, le=60)
     # Stop recording after this much quiet following speech (0 = only when told).
@@ -468,9 +469,9 @@ class VoiceConfig(_Section):
         return value.expanduser() if value is not None else None
 
     def resolved_stt_model_path(self) -> Path:
-        from jarvis.voice.models import DEFAULT_STT_MODEL
+        from jarvis.voice.models import stt_model_for
 
-        return self.stt_model_path or default_models_dir() / DEFAULT_STT_MODEL.filename
+        return self.stt_model_path or default_models_dir() / stt_model_for(self.language).filename
 
 
 class JarvisConfig(_Section):

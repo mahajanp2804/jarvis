@@ -14,7 +14,7 @@ from jarvis.config import JarvisConfig
 from jarvis.errors import JarvisError
 from jarvis.platforms.base import PlatformAdapter
 from jarvis.voice.listen import Transcript, VoiceInput, VoiceSettings
-from jarvis.voice.models import DEFAULT_STT_MODEL
+from jarvis.voice.models import stt_model_for
 from jarvis.voice.speech import SpeechOutput
 
 EXIT_OK, EXIT_ERROR, EXIT_NOT_DONE = 0, 1, 3
@@ -221,7 +221,7 @@ def download(
     input_fn: InputFn | None = None,
     downloader: Callable[..., Path] = download_model,
 ) -> int:
-    spec = DEFAULT_STT_MODEL
+    spec = stt_model_for(config.voice.language)
     dest = config.voice.resolved_stt_model_path()
     if dest.name != spec.filename:
         print(f"[voice] stt_model_path points to {dest}; download that file yourself.")

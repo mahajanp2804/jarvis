@@ -452,3 +452,33 @@ def test_typed_requests_and_the_off_switch_keep_typed_answers(
     assistant, loop, _ = make(make_runtime, ui, voice=fake_voice(tmp_path), voice_follow_ups=False)
     drive(assistant, loop, assistant.push_to_talk)
     assert ui.prompts == ["Which app should I open?"] and len(ui.listening) == 1
+
+
+# -- languages -------------------------------------------------------------------------------
+
+
+def test_other_languages_use_the_multilingual_model(tmp_path: Path) -> None:
+    from jarvis.voice.models import MULTILINGUAL_STT_MODEL, known_stt_model, stt_model_for
+
+    assert stt_model_for("en") is DEFAULT_STT_MODEL
+    assert stt_model_for("hi") is stt_model_for("auto") is MULTILINGUAL_STT_MODEL
+    assert JarvisConfig().voice.resolved_stt_model_path().name == "ggml-base.en-q5_1.bin"
+    hindi = JarvisConfig.model_validate({"voice": {"language": "hi"}})
+    assert hindi.voice.resolved_stt_model_path().name == "ggml-base-q5_1.bin"
+    assert known_stt_model(tmp_path / "ggml-base-q5_1.bin") is MULTILINGUAL_STT_MODEL
+    assert known_stt_model(tmp_path / "ggml-small.bin") is None
+
+
+def test_download_fetches_the_model_for_the_language(tmp_path: Path) -> None:
+    from jarvis.voice.models import MULTILINGUAL_STT_MODEL
+
+    fetched: list[object] = []
+
+    def downloader(spec: object, dest: Path) -> Path:
+        fetched.append(spec)
+        return dest
+
+    dest = tmp_path / MULTILINGUAL_STT_MODEL.filename  # never the real models folder
+    config = JarvisConfig.model_validate({"voice": {"language": "fr", "stt_model_path": str(dest)}})
+    assert voice_cli.download(config, assume_yes=True, downloader=downloader) == voice_cli.EXIT_OK
+    assert fetched == [MULTILINGUAL_STT_MODEL]

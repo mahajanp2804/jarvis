@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import IO, Any
 
 from jarvis.errors import JarvisError
-from jarvis.voice.models import DEFAULT_STT_MODEL, check_stt_model
+from jarvis.voice.models import check_stt_model, known_stt_model
 
 log = logging.getLogger(__name__)
 
@@ -165,9 +165,7 @@ class VoiceInput:
     def check(self) -> None:
         """Fail fast on a missing or broken model file (before opening the microphone)."""
         path = self.settings.model_path
-        check_stt_model(
-            path, DEFAULT_STT_MODEL if path.name == DEFAULT_STT_MODEL.filename else None
-        )
+        check_stt_model(path, known_stt_model(path))
 
     def start(self, *, audio_file: Path | None = None) -> Recording:
         self.check()
