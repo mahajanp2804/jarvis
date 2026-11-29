@@ -18,7 +18,7 @@ from jarvis.bootstrap import Runtime
 from jarvis.config import JarvisConfig
 from jarvis.voice.listen import Transcript, VoiceInput, VoiceInputError, VoiceSettings
 from jarvis.voice.models import DEFAULT_STT_MODEL, GGML_MAGIC
-from tests.fakes import FakePlatform, ScriptedConfirmer
+from tests.fakes import FakeLLM, FakePlatform, ScriptedConfirmer, plan_json
 from tests.test_assistant import ScriptedUI, drive, make
 
 MakeRuntime = Callable[..., tuple[Runtime, ScriptedConfirmer]]
@@ -208,8 +208,15 @@ def test_transcript_is_confirmed_before_running(answers: list[str], expected: st
 
 
 class VoiceUI(ScriptedUI):
-    def __init__(self, *, use: bool = True, edited: str | None = "open safari") -> None:
-        super().__init__()
+    """``use`` and ``edited`` answer every Listening/edit dialog, or one each from a list."""
+
+    def __init__(
+        self,
+        *answers: str | None,
+        use: bool | list[bool] = True,
+        edited: str | list[str | None] | None = "open safari",
+    ) -> None:
+        super().__init__(*answers)
         self.use = use
         self.edited = edited
         self.listening: list[str] = []
@@ -217,11 +224,11 @@ class VoiceUI(ScriptedUI):
 
     def listen(self, title: str, message: str, finished: threading.Event) -> bool:
         self.listening.append(message)
-        return self.use
+        return self.use.pop(0) if isinstance(self.use, list) else self.use
 
     def edit(self, title: str, message: str, text: str) -> str | None:
         self.heard.append(text)
-        return self.edited
+        return self.edited.pop(0) if isinstance(self.edited, list) else self.edited
 
 
 def test_push_to_talk_runs_the_confirmed_transcript(
@@ -389,3 +396,59 @@ def test_real_model_transcribes_synthesized_speech(tmp_path: Path) -> None:
         print(f"\n{sentence!r} -> {transcript}")
         assert expected in transcript.text.lower()
         assert transcript.transcribe_seconds < 2
+
+
+# -- spoken follow-ups ---------------------------------------------------------------------
+
+
+def which_app(fake_llm: FakeLLM) -> None:
+    fake_llm.replies.extend(
+        [
+            plan_json("clarify", "Which app should I open?"),
+            plan_json("execute", "Opening.", ("apps.open", {"name": "Notes"})),
+        ]
+    )
+
+
+def test_a_spoken_question_gets_a_spoken_answer(
+    make_runtime: MakeRuntime, fake_llm: FakeLLM, fake_platform: FakePlatform, tmp_path: Path
+) -> None:
+    which_app(fake_llm)
+    ui = VoiceUI(edited=["open it", "the notes one"])
+    assistant, loop, _ = make(make_runtime, ui, voice=fake_voice(tmp_path), voice_shortcut="⌃⌥⌘K")
+    drive(assistant, loop, assistant.push_to_talk)
+    assert len(ui.listening) == 2 and ui.listening[1].startswith("Which app should I open?")
+    assert "Listening for your answer" in ui.listening[1]
+    assert ui.prompts == []  # nothing typed
+    assert fake_platform.apps.launched == ["Notes"]
+
+
+def test_nothing_heard_falls_back_to_typing(
+    make_runtime: MakeRuntime, fake_llm: FakeLLM, fake_platform: FakePlatform, tmp_path: Path
+) -> None:
+    which_app(fake_llm)
+    ui = VoiceUI("the notes one", edited=["open it"])
+    assistant, loop, _ = make(make_runtime, ui, voice=fake_voice(tmp_path, "once"))
+    drive(assistant, loop, assistant.push_to_talk)
+    assert ui.prompts == ["Which app should I open?"]
+    assert fake_platform.apps.launched == ["Notes"]
+
+
+def test_cancelling_the_answer_ends_the_conversation(
+    make_runtime: MakeRuntime, fake_llm: FakeLLM, fake_platform: FakePlatform, tmp_path: Path
+) -> None:
+    which_app(fake_llm)
+    ui = VoiceUI(use=[True, False], edited=["open it"])
+    assistant, loop, _ = make(make_runtime, ui, voice=fake_voice(tmp_path))
+    drive(assistant, loop, assistant.push_to_talk)
+    assert ui.prompts == [] and fake_platform.apps.launched == []
+
+
+def test_typed_requests_and_the_off_switch_keep_typed_answers(
+    make_runtime: MakeRuntime, fake_llm: FakeLLM, tmp_path: Path
+) -> None:
+    which_app(fake_llm)
+    ui = VoiceUI("the notes one", edited=["open it"])
+    assistant, loop, _ = make(make_runtime, ui, voice=fake_voice(tmp_path), voice_follow_ups=False)
+    drive(assistant, loop, assistant.push_to_talk)
+    assert ui.prompts == ["Which app should I open?"] and len(ui.listening) == 1

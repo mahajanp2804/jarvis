@@ -40,6 +40,13 @@ def main() -> int:
         emit("recorded", seconds=1.0, peak=0.0, speech=False, reason="no_speech")
         emit("error", kind="silent", message="The microphone gave only silence.", hint="grant it")
         return 4
+    if scenario == "once":  # speech the first time, then silence
+        marker = Path(settings["model_path"]).with_suffix(".spoken")
+        if marker.exists():
+            scenario = "nothing"
+        else:
+            marker.touch()
+            scenario = "ok"
     if scenario == "nothing":
         emit("recorded", seconds=8.0, peak=0.002, speech=False, reason="no_speech")
         emit("text", text="", seconds=0.0)

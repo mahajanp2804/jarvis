@@ -171,6 +171,7 @@ class Daemon:
                 spoken_chars=self.config.voice.max_spoken_chars,
                 voice=self._voice_input(),
                 voice_shortcut=Hotkey.parse(self.config.voice.push_to_talk_hotkey).symbol(),
+                voice_follow_ups=self.config.voice.spoken_follow_ups,
             )
             self.assistant = assistant
             control = ControlServer(self.paths.socket, self.handle_control)

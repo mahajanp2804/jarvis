@@ -443,6 +443,9 @@ class VoiceConfig(_Section):
     max_record_seconds: float = Field(default=15.0, ge=2, le=60)
     # Stop recording after this much quiet following speech (0 = only when told).
     silence_seconds: float = Field(default=1.5, ge=0, le=10)
+    # When a spoken request gets a question back, listen for the answer without
+    # the shortcut (after the question has been said). Off: answers are typed.
+    spoken_follow_ups: bool = True
     # Transcribe on the GPU (Metal): 0.08 s instead of 0.2 s per command on an M4,
     # but the first use after macOS resets its shader cache takes ~7 s.
     stt_use_gpu: bool = False
@@ -662,6 +665,8 @@ language = "en"
 max_record_seconds = 15.0
 # Stop after this much quiet following speech (0 = only when you press again).
 silence_seconds = 1.5
+# Listen for the answer when a spoken request gets a question back.
+spoken_follow_ups = true
 # Metal: 0.08 s instead of 0.2 s per command, but ~7 s after a shader-cache reset.
 stt_use_gpu = false
 

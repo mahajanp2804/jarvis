@@ -14,6 +14,12 @@ Push-to-talk (its own shortcut):
 Nothing is recorded before the shortcut is pressed, and the transcript only
 runs after the user has seen it and pressed Run.
 
+Spoken follow-ups: when a spoken request gets a question back ("Which app
+should I quit?"), Jarvis waits until it has finished saying the question,
+then listens for the answer without the shortcut, and shows the answer for
+checking like any transcript. If the microphone fails or nothing is said, it
+falls back to a typed answer; Cancel ends the conversation.
+
 Requests run on a single worker thread, so the main thread stays free for the
 run loop, dialogs and signals. Only one request runs at a time. Confirmations
 requested by the dispatcher are shown on the main thread through
@@ -39,6 +45,8 @@ from jarvis.voice.speech import DEFAULT_SPOKEN_CHARS, SpeechOutput, spoken_text
 log = logging.getLogger(__name__)
 
 TITLE = "Jarvis"
+# Longest wait for a spoken question to finish before listening for the answer.
+SPEECH_WAIT_SECONDS = 30.0
 # Tools whose success is visible on screen, so no dialog is needed afterwards.
 QUIET_TOOLS = frozenset({"apps.open", "apps.quit"})
 
@@ -95,12 +103,14 @@ class Assistant:
         spoken_chars: int = DEFAULT_SPOKEN_CHARS,
         voice: VoiceInput | None = None,
         voice_shortcut: str = "the shortcut",
+        voice_follow_ups: bool = True,
     ) -> None:
         self._orchestrator = orchestrator
         self._speaker = speaker
         self._spoken_chars = spoken_chars
         self._voice = voice
         self._voice_shortcut = voice_shortcut
+        self._voice_follow_ups = voice_follow_ups
         self._recording: Recording | None = None  # only touched on the main thread
         self._ui = ui
         self._loop = loop
@@ -230,11 +240,72 @@ class Assistant:
         )
         return self._run(text, interactive=True, source="voice")
 
-    def _ask(self, question: str) -> str | None:
+    def _ask(self, question: str, *, spoken: bool = False) -> str | None:
+        """The user's answer, or None to stop. Spoken requests get spoken answers."""
+        if spoken and self._voice is not None and self._voice_follow_ups:
+            answer = self._spoken_answer(question)
+            if answer is not None:
+                return answer or None  # "" = cancelled
+
         def prompt() -> str | None:
             return self._ui.prompt(TITLE, question)
 
         return self._loop.call_and_wait(prompt, default=None)
+
+    def _spoken_answer(self, question: str) -> str | None:
+        """Listen for the answer: the checked text, "" if cancelled, None to type instead."""
+        voice = self._voice
+        if voice is None:
+            return None
+        if self._speaker is not None:
+            self._speaker.wait(timeout=SPEECH_WAIT_SECONDS)  # don't record our own voice
+        cancelled = object()
+
+        def listen() -> Recording | object | None:  # main thread, like push-to-talk
+            try:
+                recording = voice.start()
+            except JarvisError as exc:
+                log.warning("Spoken follow-up unavailable: %s", exc.message)
+                return None
+            self._recording = recording
+            try:
+                use = self._ui.listen(
+                    TITLE,
+                    f"{question}\n\nListening for your answer… Pause when you're done "
+                    f"(or press {self._voice_shortcut}, or click Done).",
+                    recording.recorded,
+                )
+            finally:
+                self._recording = None
+            if not use or self._loop.stopping:
+                recording.cancel()
+                return cancelled
+            recording.stop()
+            return recording
+
+        outcome = self._loop.call_and_wait(listen, default=cancelled)
+        if outcome is cancelled:
+            log.info("Spoken follow-up: cancelled")
+            return ""
+        if not isinstance(outcome, Recording):
+            return None
+        try:
+            heard = outcome.result().text
+        except JarvisError as exc:
+            log.warning("Spoken follow-up failed: %s", exc.message)
+            return None
+        if not heard:
+            log.info("Spoken follow-up: nothing heard, asking for a typed answer")
+            return None
+
+        def check() -> str | None:
+            return self._ui.edit(
+                TITLE, "I heard your answer. Fix anything that's wrong, then Run:", heard
+            )
+
+        checked = self._loop.call_and_wait(check, default=None)
+        log.info("Spoken follow-up: %s", "answered" if checked else "cancelled in the edit dialog")
+        return checked or ""
 
     def _run(self, text: str, interactive: bool, source: str = "service") -> Reply:
         try:
@@ -247,7 +318,7 @@ class Assistant:
                 and not self._loop.stopping
             ):
                 self._say(reply)
-                answer = self._ask(reply.text)
+                answer = self._ask(reply.text, spoken=source == "voice")
                 if not answer:
                     break
                 reply = self._orchestrator.handle(answer, source=source)
