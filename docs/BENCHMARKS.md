@@ -75,6 +75,14 @@ phrasings the rule-based router handles never reach it in real use.
 | siri | 8/15 (no tools: should decline) | 20/25 | 26/31: texts, reminders, the calendar, notes and contacts use their tools. Fails: looks the manager up before emailing, checks the calendar before adding lunch, asks "text or call?" for "call dad", plans `files.search` for "mark buy milk as done", asks what "what song is this?" means |
 | **overall** | **80/92 (87%)** | **89/101 (88%)** | **93/107 (87%)** |
 
+0.10.0 (55 tools, 112 requests): **97/112 (87%)**. The five new requests in
+other languages all pass (Spanish "abre Safari" and "¿qué tiempo hace en
+Madrid?", French "mets un minuteur de 10 minutes", Hindi "सफ़ारी खोलो" and a
+Hindi reminder for tomorrow at 9), each with the right tool and English
+arguments. The rest moved within noise: apps 11/13, files 15/15, projects
+11/14, browser 7/9, siri 25/31, vague 5/7 (a bare "quit" plans `apps.quit`,
+which asks before quitting).
+
 Planning time (0.9.0): 10.6 s for the first request (it reads the system
 prompt), then a median of 1.8 s. A real-model test fails if the score drops
 below 85%. "skip this song", "what song is this?" and "mark buy milk as done"
