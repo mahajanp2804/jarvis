@@ -4,6 +4,26 @@ Versions follow the development phases: `0.<phase>.<fix>` until 1.0. Dates are
 when each phase was finished. Earlier phases had no version bump; their
 entries are reconstructed from the commit history.
 
+## 0.10.0: Voice follow-ups and other languages (Phase 10, 2026-11-29)
+
+- **Spoken follow-ups**: when a spoken request gets a question back, the
+  service says the question, waits until it's done speaking, and listens for
+  the answer without the shortcut. The answer is shown for checking like any
+  transcript. If the microphone fails or nothing is heard, Jarvis asks for a
+  typed answer; Cancel ends the conversation. `[voice] spoken_follow_ups`
+  (on by default).
+- **Other languages**: `[voice] language` can be any Whisper language or
+  `"auto"`. Anything but English uses Whisper base multilingual (60 MB,
+  pinned), and `jarvis voice download` fetches the right model.
+- Replies follow the language of the request, while tool arguments stay as
+  the tools read them (installed app names, paths, and English days, times
+  and durations).
+- Spoken replies use an installed voice for the configured language when
+  `[voice] voice` is empty (Lekha for Hindi, Amélie for French on this Mac).
+- `jarvis eval` has a languages category: 5/5. Overall 97/112 (87%); 14 real-model
+  tests pass.
+- Not in this release: "Hey Jarvis". It stays on the roadmap, off by default.
+
 ## 0.9.0: Personal apps (Phase 9, 2026-11-28)
 
 - **Reminders** (`reminders.add`, `list`, `complete`): reminders go to the
