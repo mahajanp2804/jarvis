@@ -223,6 +223,13 @@ def test_prompt_contents(make_runtime: MakeRuntime) -> None:
     assert schema["title"] == "Plan"
 
 
+def test_replies_follow_the_language_of_the_request(make_runtime: MakeRuntime) -> None:
+    planner = make_planner(specs(make_runtime), FakeLLM())
+    assert 'Write "message" in the language of the user\'s request' in planner.system_prompt(
+        specs(make_runtime)
+    )
+
+
 def test_disabled_tools_are_invisible_to_the_model(make_runtime: MakeRuntime) -> None:
     only_list = [s for s in specs(make_runtime) if s.name == "apps.list"]
     llm = FakeLLM()
