@@ -4,6 +4,30 @@ Versions follow the development phases: `0.<phase>.<fix>` until 1.0. Dates are
 when each phase was finished. Earlier phases had no version bump; their
 entries are reconstructed from the commit history.
 
+## 0.11.0: n8n and the iPhone (Phase 11, 2026-11-30)
+
+- **n8n workflows** (`n8n.run`): Jarvis runs the n8n workflows you list in
+  `[n8n] workflows` (name, Webhook path, description, risk), and nothing else,
+  at a loopback n8n unless `allow_remote` is set. Each workflow's risk decides
+  whether it asks; nothing is retried; the answer is outside content; errors
+  say what to fix. `jarvis n8n list` and `jarvis n8n token` (Header Auth token,
+  asked for without echo, kept in the Keychain).
+- **Requests from the iPhone**: with `[remote] enabled`, the background service
+  takes `POST /ask` from an Apple Shortcut ("Hey Siri, Jarvis"). Protections:
+  - a 256-bit token in the Keychain, compared in constant time;
+  - five wrong tokens lock an address out for ten minutes;
+  - 4 KB requests, one at a time, and the words are never logged.
+
+  `jarvis remote setup | status | test | off` set it up, check it, try it and
+  remove it.
+- **Unattended requests**: a request can be marked as having nobody at the
+  Mac. Steps that would ask for confirmation are then refused ("needs your OK
+  at the Mac") instead of opening a dialog. Phone requests always run this
+  way, so the phone can never approve a risky step.
+- **Secrets in the Keychain**: tokens are stored as `jarvis.<name>` generic
+  passwords and written through `security`'s stdin, never on a command line.
+- 14 real-model tests pass.
+
 ## 0.10.0: Voice follow-ups and other languages (Phase 10, 2026-11-29)
 
 - **Spoken follow-ups**: when a spoken request gets a question back, the
