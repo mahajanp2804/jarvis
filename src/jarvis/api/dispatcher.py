@@ -47,6 +47,9 @@ class ExecutionContext:
     """
 
     tainted: bool = False
+    # Nobody is at the Mac to confirm (a request from the phone): steps that would
+    # ask are refused instead, with no dialog.
+    unattended: bool = False
 
 
 @dataclass(frozen=True)
@@ -172,6 +175,15 @@ class Dispatcher:
                 tool=call.tool,
                 status=ToolStatus.DRY_RUN,
                 message=f"[dry run] Would: {prepared.description}{note}",
+            )
+
+        if needs_confirm and context.unattended:
+            trace["decision"] = "refused_unattended"
+            return ToolResult(
+                tool=call.tool,
+                status=ToolStatus.DENIED,
+                message=f"Not done: {prepared.description} needs your OK at the Mac.",
+                hint="Ask again at the Mac, where Jarvis can show the confirmation.",
             )
 
         if needs_confirm:

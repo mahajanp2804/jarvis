@@ -177,9 +177,17 @@ class Assistant:
         with self._lock:
             self._current = future
 
-    def submit(self, text: str, *, interactive: bool) -> Future[Reply]:
-        """Queue a request. ``interactive`` requests may ask follow-ups and show replies."""
-        future = self._executor.submit(self._run, text, interactive)
+    def submit(
+        self,
+        text: str,
+        *,
+        interactive: bool,
+        source: str = "service",
+        unattended: bool = False,
+    ) -> Future[Reply]:
+        """Queue a request. ``interactive`` requests may ask follow-ups and show replies;
+        ``unattended`` ones (from the phone) refuse steps that need confirmation."""
+        future = self._executor.submit(self._run, text, interactive, source, unattended)
         with self._lock:
             self._current = future
         return future
@@ -307,9 +315,11 @@ class Assistant:
         log.info("Spoken follow-up: %s", "answered" if checked else "cancelled in the edit dialog")
         return checked or ""
 
-    def _run(self, text: str, interactive: bool, source: str = "service") -> Reply:
+    def _run(
+        self, text: str, interactive: bool, source: str = "service", unattended: bool = False
+    ) -> Reply:
         try:
-            reply = self._orchestrator.handle(text, source=source)
+            reply = self._orchestrator.handle(text, source=source, unattended=unattended)
             follow_ups = 0
             while (
                 interactive

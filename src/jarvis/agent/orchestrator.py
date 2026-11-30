@@ -130,12 +130,25 @@ class Orchestrator:
         # Progress messages for the user ("thinking", "running terminal.run …").
         self.on_progress: Callable[[str], None] | None = None
         self._history: deque[ChatMessage] = deque(maxlen=history_turns * 2)
+        self._unattended = False  # set for the duration of one request
 
-    def handle(self, text: str, *, source: str = "cli") -> Reply:
+    def handle(self, text: str, *, source: str = "cli", unattended: bool = False) -> Reply:
         """Handle one natural-language request.
 
-        ``source`` (cli, shell, service, voice, workflow) is noted in the task history.
+        ``source`` (cli, shell, service, voice, workflow, remote) is noted in the task
+        history. ``unattended``: nobody is at the Mac, so steps that need confirmation
+        are refused rather than asked about.
         """
+        self._unattended = unattended
+        try:
+            return self._handle(text, source)
+        finally:
+            self._unattended = False
+
+    def _context(self, tainted: bool = False) -> ExecutionContext:
+        return ExecutionContext(tainted=tainted, unattended=self._unattended)
+
+    def _handle(self, text: str, source: str) -> Reply:
         text = text.strip()
         if not text:
             return Reply("Say something like 'open Safari' (or 'help').", handled=False)
@@ -167,7 +180,7 @@ class Orchestrator:
         call = self._router(text)
         if call is not None and call.tool not in self._dispatcher.registry.names():
             call = None  # e.g. "remember ..." while memory is turned off
-        result = self._dispatcher.execute(call) if call is not None else None
+        result = self._dispatcher.execute(call, self._context()) if call is not None else None
         if (
             call is not None
             and result is not None
@@ -246,7 +259,7 @@ class Orchestrator:
                 stop = f"Step {index} of the saved workflow is invalid, so I stopped."
                 break
             self._progress(f"step {index}/{total}: {_describe_call(call)}")
-            result = self._dispatcher.execute(call, ExecutionContext(tainted=tainted))
+            result = self._dispatcher.execute(call, self._context(tainted))
             records.append(StepRecord(1, call, result))
             tainted = tainted or result.untrusted
             if not result.ok:
@@ -303,7 +316,7 @@ class Orchestrator:
                     stop = f"I stopped: `{call.tool}` already failed the same way."
                     break
                 self._progress(f"{_describe_call(call)}")
-                result = self._dispatcher.execute(call, ExecutionContext(tainted=tainted))
+                result = self._dispatcher.execute(call, self._context(tainted))
                 record = StepRecord(round_no, call, result)
                 round_records.append(record)
                 records.append(record)

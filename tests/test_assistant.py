@@ -158,6 +158,27 @@ def test_non_interactive_requests_never_open_dialogs(make_runtime: MakeRuntime) 
     assert ui.prompts == [] and ui.shown == []
 
 
+def test_unattended_requests_refuse_what_needs_confirmation(
+    make_runtime: MakeRuntime, fake_platform: FakePlatform
+) -> None:
+    fake_platform.apps.running.add("Notes")
+    replies: list[Reply] = []
+    for text in ("quit notes", "open safari"):
+        ui = ScriptedUI(confirm=True)  # someone at the Mac would say yes, but nobody is asked
+        assistant, loop, runtime = make(make_runtime, ui)
+
+        def ask(text: str = text, assistant: Assistant = assistant) -> None:
+            future = assistant.submit(text, interactive=False, source="remote", unattended=True)
+            future.add_done_callback(lambda f: replies.append(f.result()))
+
+        drive(assistant, loop, ask)
+        assert ui.confirms == [] and ui.shown == []
+    assert fake_platform.apps.quit_requests == []
+    assert "Not done: Quit Notes needs your OK at the Mac." in replies[0].text
+    assert fake_platform.apps.launched == ["Safari"]  # low risk: no confirmation needed
+    assert runtime.memory is not None and runtime.memory.history()[0].source == "remote"
+
+
 def test_busy_assistant_says_so(make_runtime: MakeRuntime) -> None:
     gate = threading.Event()
     ui = ScriptedUI("anything")

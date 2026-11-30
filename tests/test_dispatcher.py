@@ -197,3 +197,30 @@ def test_keyboard_interrupt_is_audited_and_propagates(
     assert runtime.dispatcher.cancel_event.is_set()
     assert fake_platform.apps.quit_requests == []
     assert audit_entries(runtime)[0]["status"] == "cancelled"
+
+
+def test_unattended_requests_never_ask(
+    make_runtime: MakeRuntime, fake_platform: FakePlatform
+) -> None:
+    from jarvis.api.dispatcher import ExecutionContext
+
+    runtime, confirmer = make_runtime(confirm=True)
+    fake_platform.apps.running.add("Notes")
+    away = ExecutionContext(unattended=True)
+    quit_notes = runtime.dispatcher.execute(
+        ToolCall(tool="apps.quit", arguments={"name": "Notes"}), away
+    )
+    assert quit_notes.status is ToolStatus.DENIED
+    assert quit_notes.message == "Not done: Quit Notes needs your OK at the Mac."
+    assert quit_notes.hint and "at the Mac" in quit_notes.hint
+    assert confirmer.prompts == [] and fake_platform.apps.quit_requests == []
+    listed = runtime.dispatcher.execute(ToolCall(tool="apps.list", arguments={}), away)
+    opened = runtime.dispatcher.execute(
+        ToolCall(tool="apps.open", arguments={"name": "Safari"}), away
+    )
+    assert listed.ok and opened.ok  # read-only and low risk run as usual
+    tainted = runtime.dispatcher.execute(
+        ToolCall(tool="apps.open", arguments={"name": "Notes"}),
+        ExecutionContext(tainted=True, unattended=True),
+    )
+    assert tainted.status is ToolStatus.DENIED  # after outside content even low risk needs an OK
