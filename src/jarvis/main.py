@@ -32,7 +32,7 @@ import threading
 from collections.abc import Sequence
 from pathlib import Path
 
-from jarvis import __version__, memory_cli, model_cli, service_cli, voice_cli
+from jarvis import __version__, memory_cli, model_cli, n8n_cli, service_cli, voice_cli
 from jarvis.agent.orchestrator import Reply, format_result
 from jarvis.ai.model_files import check_model_file
 from jarvis.ai.registry import spec_for_filename
@@ -232,6 +232,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     voice_say.add_argument("--voice", help='try another voice, e.g. "Tara" (config unchanged)')
     voice_say.add_argument("text", nargs="+")
+
+    n8n = sub.add_parser("n8n", parents=[common], help="n8n workflows Jarvis may run")
+    n8n_sub = n8n.add_subparsers(dest="n8n_command", required=True, metavar="ACTION")
+    n8n_sub.add_parser("list", parents=[common], help="list the workflows set up in [n8n]")
+    n8n_token = n8n_sub.add_parser(
+        "token", parents=[common], help="save n8n's auth token in the Keychain (asks for it)"
+    )
+    n8n_token.add_argument("--delete", action="store_true", help="remove the saved token")
 
     workflow = sub.add_parser(
         "workflow", parents=[common], help="list, show, run or delete saved workflows"
@@ -620,6 +628,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         _print_error(exc)
         return EXIT_ERROR
 
+    if args.command == "n8n":
+        if args.n8n_command == "list":
+            return n8n_cli.list_workflows(config)
+        return n8n_cli.token(platform, delete=args.delete)
     if args.command == "voice":
         if args.voice_command == "voices":
             return voice_cli.voices(config, platform, args.language)
