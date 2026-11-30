@@ -253,6 +253,15 @@ def activate() -> int:
     return EXIT_OK
 
 
+def remote_state(config: JarvisConfig) -> str | None:
+    """The running service's phone-request state ("listening on …"), or None if not running."""
+    try:
+        reply = send_request(DaemonPaths.default().socket, {"cmd": "status"}, timeout=5)
+    except JarvisError:
+        return None
+    return str(reply.get("remote", "off")) if reply.get("ok") else None
+
+
 def ask(text: str, config: JarvisConfig) -> int:
     try:
         reply = send_request(

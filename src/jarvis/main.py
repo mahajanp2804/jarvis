@@ -32,7 +32,15 @@ import threading
 from collections.abc import Sequence
 from pathlib import Path
 
-from jarvis import __version__, memory_cli, model_cli, n8n_cli, service_cli, voice_cli
+from jarvis import (
+    __version__,
+    memory_cli,
+    model_cli,
+    n8n_cli,
+    remote_cli,
+    service_cli,
+    voice_cli,
+)
 from jarvis.agent.orchestrator import Reply, format_result
 from jarvis.ai.model_files import check_model_file
 from jarvis.ai.registry import spec_for_filename
@@ -240,6 +248,16 @@ def build_parser() -> argparse.ArgumentParser:
         "token", parents=[common], help="save n8n's auth token in the Keychain (asks for it)"
     )
     n8n_token.add_argument("--delete", action="store_true", help="remove the saved token")
+
+    remote = sub.add_parser("remote", parents=[common], help="requests from your iPhone")
+    remote_sub = remote.add_subparsers(dest="remote_command", required=True, metavar="ACTION")
+    remote_setup = remote_sub.add_parser(
+        "setup", parents=[common], help="make a token and show how to set up the iPhone Shortcut"
+    )
+    remote_setup.add_argument("--new", action="store_true", help="replace the saved token")
+    remote_sub.add_parser("status", parents=[common], help="show whether phone requests work")
+    remote_sub.add_parser("test", parents=[common], help="send a test request as the phone would")
+    remote_sub.add_parser("off", parents=[common], help="delete the token")
 
     workflow = sub.add_parser(
         "workflow", parents=[common], help="list, show, run or delete saved workflows"
@@ -628,6 +646,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         _print_error(exc)
         return EXIT_ERROR
 
+    if args.command == "remote":
+        if args.remote_command == "setup":
+            return remote_cli.setup(config, platform, new=args.new)
+        if args.remote_command == "off":
+            return remote_cli.off(platform)
+        if args.remote_command == "test":
+            return remote_cli.self_test(config, platform)
+        return remote_cli.status(config, platform, service_cli.remote_state(config))
     if args.command == "n8n":
         if args.n8n_command == "list":
             return n8n_cli.list_workflows(config)
