@@ -60,6 +60,7 @@ def make_runtime(
         memory: dict[str, object] | None = None,
         shortcuts: dict[str, object] | None = None,
         weather: dict[str, object] | None = None,
+        n8n: dict[str, object] | None = None,
         cancel_event: threading.Event | None = None,
     ) -> tuple[Runtime, ScriptedConfirmer]:
         config = JarvisConfig.model_validate(
@@ -78,6 +79,7 @@ def make_runtime(
                 "memory": memory or {},
                 "shortcuts": shortcuts or {},
                 "weather": weather or {},
+                "n8n": n8n or {},
             }
         )
         confirmer = ScriptedConfirmer(confirm)

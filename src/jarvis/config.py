@@ -50,7 +50,7 @@ DEFAULT_TOOLS = [
     "apps.*", "files.*", "projects.*", "terminal.*", "browser.*", "memory.*", "shortcuts.*",
     "system.*", "music.*", "weather.*", "timers.*",
     "reminders.*", "calendar.*", "contacts.*", "notes.*",
-    "messages.*", "mail.*",
+    "messages.*", "mail.*", "n8n.*",
 ]  # fmt: skip
 
 
@@ -385,6 +385,45 @@ class TimersConfig(_Section):
         return self.path or default_timers_path()
 
 
+class N8nWorkflow(_Section):
+    """One n8n workflow Jarvis may run, by its Webhook trigger."""
+
+    name: str = Field(min_length=1, max_length=60)  # what you call it: "Post to Slack"
+    # The Webhook node's path: the part after /webhook/ in its production URL.
+    webhook: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_\-/]{0,119}$")
+    description: str = Field(min_length=1, max_length=200)  # what it does, for the model
+    # low: runs without asking; medium: asks; high: always asks (e.g. posts publicly).
+    risk: Literal["low", "medium", "high"] = "medium"
+
+
+class N8nConfig(_Section):
+    """n8n workflows Jarvis may run (n8n.io, self-hosted)."""
+
+    # Where n8n runs. Loopback only unless allow_remote is set.
+    url: str = "http://127.0.0.1:5678"
+    allow_remote: bool = False
+    timeout_seconds: float = Field(default=30.0, gt=0, le=300)
+    # The header n8n's Header Auth credential checks, e.g. "X-Jarvis-Token"; its value
+    # is the Keychain secret jarvis.n8n-token (`jarvis n8n token`). Empty: no header.
+    auth_header: str = Field(default="", pattern=r"^[A-Za-z0-9-]{0,60}$")
+    workflows: list[N8nWorkflow] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _checks(self) -> N8nConfig:
+        url = urllib.parse.urlsplit(self.url)
+        if url.scheme not in {"http", "https"} or not url.hostname:
+            raise ValueError("url must be an http:// or https:// address")
+        if not self.allow_remote and url.hostname not in _LOOPBACK:
+            raise ValueError(
+                f"url points at {url.hostname}, so requests would leave this Mac; "
+                "use localhost / 127.0.0.1, or set allow_remote = true"
+            )
+        names = [w.name.casefold() for w in self.workflows]
+        if len(names) != len(set(names)):
+            raise ValueError("two n8n workflows have the same name")
+        return self
+
+
 class MemoryConfig(_Section):
     """Persistent memory (SQLite): remembered preferences and task history.
 
@@ -491,6 +530,7 @@ class JarvisConfig(_Section):
     shortcuts: ShortcutsConfig = Field(default_factory=ShortcutsConfig)
     weather: WeatherConfig = Field(default_factory=WeatherConfig)
     timers: TimersConfig = Field(default_factory=TimersConfig)
+    n8n: N8nConfig = Field(default_factory=N8nConfig)
 
     @model_validator(mode="after")
     def _distinct_hotkeys(self) -> JarvisConfig:
@@ -530,7 +570,7 @@ enabled_tools = [
     "apps.*", "files.*", "projects.*", "terminal.*", "browser.*", "memory.*", "shortcuts.*",
     "system.*", "music.*", "weather.*", "timers.*",
     "reminders.*", "calendar.*", "contacts.*", "notes.*",
-    "messages.*", "mail.*",
+    "messages.*", "mail.*", "n8n.*",
 ]
 # Actions at or above this risk need confirmation: read_only, low, medium, high.
 # High and critical actions always need confirmation.
@@ -690,6 +730,22 @@ timeout_seconds = 10.0
 # ~/Library/Application Support/Jarvis/timers.sqlite3.
 # path = "~/Library/Application Support/Jarvis/timers.sqlite3"
 sound = "Glass"   # any sound in /System/Library/Sounds
+
+[n8n]
+# n8n workflows Jarvis may run, each started by its Webhook trigger. Jarvis only ever
+# calls the workflows listed here, at this address (loopback unless allow_remote).
+url = "http://127.0.0.1:5678"
+allow_remote = false
+timeout_seconds = 30.0
+# Header for n8n's Header Auth; its value lives in the Keychain (`jarvis n8n token`).
+auth_header = ""
+workflows = []
+# For example:
+# [[n8n.workflows]]
+# name = "Post to Slack"
+# webhook = "jarvis/slack"        # the path after /webhook/
+# description = "post a message to the team channel"
+# risk = "high"                   # low: no question; medium: asks; high: always asks
 """
 
 

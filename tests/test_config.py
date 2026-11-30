@@ -45,6 +45,7 @@ def test_defaults() -> None:
         "notes.*",
         "messages.*",
         "mail.*",
+        "n8n.*",
     ]
 
 

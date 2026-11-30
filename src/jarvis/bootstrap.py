@@ -39,6 +39,7 @@ from jarvis.tools.files import FileTools
 from jarvis.tools.memory import MemoryTools
 from jarvis.tools.messaging import MessagingTools
 from jarvis.tools.music import MusicTools
+from jarvis.tools.n8n import N8nTools
 from jarvis.tools.notes import NoteTools
 from jarvis.tools.paths import PathPolicy
 from jarvis.tools.projects import ProjectTools
@@ -217,6 +218,7 @@ def build_runtime(
     specs += ContactTools(platform).specs()
     specs += NoteTools(platform).specs()
     specs += MessagingTools(platform).specs()
+    specs += N8nTools(config.n8n, platform).specs()  # none unless workflows are set up
     registry = ToolRegistry(specs)
     audit = AuditLog(config.general.resolved_log_dir() / "audit.jsonl")
     dispatcher = Dispatcher(
