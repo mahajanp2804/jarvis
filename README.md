@@ -30,6 +30,11 @@ permission-gated actions on your computer:
   me to call the bank on friday at 5", "what's on my calendar tomorrow?", "text
   mom that I'll be late"). Sending a text or an email always asks first and
   shows exactly who gets what.
+* **Online services through n8n** (your own n8n, on this Mac): Jarvis runs the
+  workflows you list, such as posting to Slack, and nothing else.
+* **From your iPhone**: an Apple Shortcut ("Hey Siri, Jarvis") sends requests
+  to the background service. Anything that would ask for confirmation is
+  refused and left for you at the Mac.
 * It **remembers** what you ask it to ("my editor is VS Code"), keeps a task
   history you can inspect, export and erase, and can **replay a task as a
   workflow** ("save that as morning setup"). Approvals are never remembered.
@@ -59,7 +64,7 @@ permission-gated actions on your computer:
 **Contents:** [Quick start](#quick-start-macos-apple-silicon) ·
 [Install options and uninstall](#install-options-and-uninstall) · [Tools](#tools) ·
 [Memory and workflows](#memory-and-workflows) · [Voice](#voice) ·
-[Everyday commands](#everyday-commands) · [Personal apps](#personal-apps) · [Architecture](#architecture) · [Security model](#security-model) ·
+[Everyday commands](#everyday-commands) · [Personal apps](#personal-apps) · [n8n](#online-services-n8n) · [iPhone](#from-your-iphone) · [Architecture](#architecture) · [Security model](#security-model) ·
 [Configuration](#configuration) · [Performance](#performance-and-trade-offs) ·
 [Testing](#testing) · [Known limitations](#known-limitations) ·
 [Troubleshooting](#troubleshooting) · [Roadmap](#roadmap)
@@ -193,6 +198,7 @@ That keeps your data. To remove everything, also delete:
 | `notes.*` | `search`, `read`, `create` | read-only / low | Locked notes are skipped; note text is outside content |
 | `messages.*` | `send` | high (always asks) | iMessage, or SMS through your iPhone; shows the person, number and text before sending |
 | `mail.*` | `draft`, `send` | low / high (sending always asks) | A draft opens filled in for you to send yourself |
+| `n8n.*` | `run` | per workflow (low / medium / high) | Only the workflows listed in `[n8n] workflows`, at a loopback n8n by default; the answer is outside content. No tool unless workflows are set up |
 | `shortcuts.*` | `list`, `run` | read-only / medium | Your Apple Shortcuts. Running asks first (Jarvis can't see what a shortcut does) unless listed in `[shortcuts] trusted`; output is outside content |
 
 ### How the terminal decides
@@ -284,6 +290,62 @@ What to know:
   Jarvis treats it as data and asks before any change that follows.
 * **Not yet:** calls, replying to the last message, reading messages or mail,
   and editing or deleting events.
+
+### Online services (n8n)
+
+[n8n](https://n8n.io) connects to hundreds of online services. Jarvis can run
+your n8n workflows, but only the ones you list, each started by its Webhook
+trigger:
+
+```toml
+[n8n]
+url = "http://127.0.0.1:5678"      # your n8n; loopback unless allow_remote = true
+auth_header = "X-Jarvis-Token"    # optional: n8n Header Auth (token in the Keychain)
+
+[[n8n.workflows]]
+name = "Post to Slack"
+webhook = "jarvis/slack"          # the Webhook node's path, after /webhook/
+description = "post a message to the team channel"
+risk = "high"                     # low: runs; medium: asks; high: always asks
+```
+
+Then "post 'deploy done' to slack" plans `n8n.run`. Jarvis sends
+`{"input": "...", "from": "jarvis"}`. A "Respond to Webhook" node can answer
+with text or JSON (a `text` field is shown), and the answer is treated as
+outside content. `jarvis n8n list` shows what's set up; `jarvis n8n token`
+saves the Header Auth token in the Keychain (asked for without echo). Nothing
+is retried, since a webhook can post or send. Errors say what to fix: an
+inactive workflow (404), a rejected token, or n8n not running.
+
+### From your iPhone
+
+The background service can take requests from an Apple Shortcut on your
+iPhone. It's off by default.
+
+1. `jarvis remote setup` makes a token (kept in the Keychain) and prints this
+   Mac's addresses and the Shortcut to build: dictate the request, then *Get
+   Contents of URL* (`POST http://<Mac>:8765/ask`, header `Authorization:
+   Bearer <token>`, JSON `{"text": ...}`), then *Speak Text* with the reply.
+2. Set `[remote] enabled = true` and run `jarvis service restart`.
+3. `jarvis remote test` sends "help" the way the phone would.
+
+Name the Shortcut "Jarvis" and "Hey Siri, Jarvis" runs it.
+
+What runs from the phone: read-only and low-risk requests ("what's on my
+calendar tomorrow?", "remind me to buy milk at 6 pm", "turn up the volume").
+**Anything that would ask for confirmation is refused**: quitting an app,
+sending a message, deleting. Jarvis answers "needs your OK at the Mac", since
+nobody is there to see a dialog, and the phone can never approve. Nothing is
+shown or spoken on the Mac.
+
+Security: a 256-bit token compared in constant time; five wrong tokens lock
+an address out for ten minutes; one endpoint, 4 KB requests, one request at a
+time; the log records who and the status, never the words. The connection is
+plain HTTP, so on Wi-Fi the token crosses the network unencrypted. Use it on
+a network you trust, or install [Tailscale](https://tailscale.com) on both
+devices and set `[remote] host` to the Mac's 100.x address: the traffic is
+then encrypted and only your devices can reach it. `jarvis remote off`
+deletes the token.
 
 ## Memory and workflows
 
@@ -512,6 +574,8 @@ The threats Jarvis is designed against, and where each is handled:
 | A tool touches files it shouldn't | Path sandbox: resolved symlinks, read/write roots, `~/Library` and hidden or key files blocked, nothing overwritten or permanently deleted (`tools/paths.py`) |
 | A command does damage | No shell; allowlisted programs with per-call risk; installs, pushes and destructive git always ask; `sudo`, `rm`, `curl`, shells refused (`tools/commands.py`) |
 | A "yes" is reused later | Approvals are never cached or stored; workflows replay through the full pipeline |
+| Someone else on the network sends Jarvis requests | Phone requests are off by default; when on, a 256-bit token (Keychain) is required, wrong tokens lock the address out, and every request runs unattended: anything that needs confirmation is refused, so the phone can't approve risky steps |
+| An online service is called that you didn't set up | n8n calls go only to the workflows listed in `[n8n] workflows`, at a loopback n8n unless `allow_remote`; the model never names a URL; each workflow has its own risk |
 | A message goes to the wrong person or says something you didn't write | Texts and emails always ask, showing the resolved name, number or address and the exact text; an unclear recipient gets "Which one?" first; no setting skips this |
 | Secrets leak to disk | Redacted logs and audit log (`0600`); memory refuses or omits secrets; secure delete on clear |
 | Another local user drives Jarvis | Control socket `0600` in a `0700` folder with a peer-uid check |
@@ -588,7 +652,7 @@ Key settings:
 
 | Section | Settings (defaults) |
 |---|---|
-| `[policy]` | `enabled_tools` (`apps.*`, `files.*`, `projects.*`, `terminal.*`, `browser.*`, `memory.*`, `shortcuts.*`, `system.*`, `music.*`, `weather.*`, `timers.*`, `reminders.*`, `calendar.*`, `contacts.*`, `notes.*`, `messages.*`, `mail.*`; add `"screen.*"` to opt in), `confirm_at_or_above` (`medium`), app allow/block lists |
+| `[policy]` | `enabled_tools` (`apps.*`, `files.*`, `projects.*`, `terminal.*`, `browser.*`, `memory.*`, `shortcuts.*`, `system.*`, `music.*`, `weather.*`, `timers.*`, `reminders.*`, `calendar.*`, `contacts.*`, `notes.*`, `messages.*`, `mail.*`, `n8n.*`; add `"screen.*"` to opt in), `confirm_at_or_above` (`medium`), app allow/block lists |
 | `[files]` | `read_roots` (`~`), `write_roots` (Desktop, Documents, Downloads), `project_roots`, `blocked_paths` (`~/Library`, `~/.Trash`), `allow_hidden` (false) |
 | `[terminal]` | `search_path` (Homebrew + system), `extra_programs` (always ask), `timeout_seconds` (120), `startup_seconds` (10) |
 | `[browser]` | `headless` (false: you see the window), `executable`, `search_url` (Bing), `idle_close_seconds` (600) |
@@ -599,12 +663,14 @@ Key settings:
 | `[shortcuts]` | `trusted` (none: every run asks), `timeout_seconds` (60) |
 | `[weather]` | `location` (empty: Jarvis asks), `units` (`celsius` or `fahrenheit`), `timeout_seconds` (10) |
 | `[timers]` | `path` (`timers.sqlite3` next to memory), `sound` (`Glass`, any name in `/System/Library/Sounds`) |
+| `[n8n]` | `url` (`http://127.0.0.1:5678`), `allow_remote` (false), `timeout_seconds` (30), `auth_header` (none), `workflows` (none: no `n8n.run` tool) |
+| `[remote]` | `enabled` (false), `host` (`0.0.0.0`, or one address such as Tailscale's), `port` (8765); the token is in the Keychain (`jarvis remote setup`) |
 | `[voice]` | `speak_replies` (false), `voice` (empty: the system voice, or one for `language`), `rate`, `max_spoken_chars` (300); `push_to_talk` (false), `push_to_talk_hotkey` (`ctrl+option+cmd+k`), `stt_model_path`, `language` (`en`; another code or `auto` uses the multilingual model), `max_record_seconds` (15), `silence_seconds` (1.5), `spoken_follow_ups` (true), `stt_use_gpu` (false) |
 
 An existing `config.toml` that lists `enabled_tools` keeps its list: add
 `"memory.*"`, `"shortcuts.*"`, `"system.*"`, `"music.*"`, `"weather.*"`,
 `"timers.*"`, `"reminders.*"`, `"calendar.*"`, `"contacts.*"`, `"notes.*"`,
-`"messages.*"` and `"mail.*"` to it for those tools (the `jarvis memory` commands work either
+`"messages.*"`, `"mail.*"` and `"n8n.*"` to it for those tools (the `jarvis memory` commands work either
 way).
 
 Files: config, models (incl. the speech model), the memory database
@@ -792,6 +858,12 @@ with no platform adapter, evidence that the core is portable).
   the Mac).
 * Music plays your library only (AppleScript can't search the Apple Music
   catalogue), so "play some jazz" plays the first matching library song.
+* n8n and the iPhone endpoint weren't tried with a real n8n or iPhone: the
+  n8n tool and the endpoint run against local HTTP servers in the tests, and
+  phone requests go end to end through a running (headless) service. The
+  endpoint is plain HTTP (use Tailscale for encryption), handles one request
+  at a time, and can't approve anything, so a confirmation always means going
+  to the Mac.
 * Spoken follow-ups and other languages weren't tried with a live microphone:
   follow-ups are tested with a scripted recording worker, other-language
   planning with the real model (Spanish, French and Hindi eval cases), and
@@ -887,7 +959,8 @@ lists what each one added. Next, towards Siri-style features (re-run
 * **"Hey Jarvis"**, off by default until its battery cost is measured. The
   likely engine is openWakeWord, which only listens for the phrase and never
   transcribes other speech.
-* **Phase 11, n8n** for online services, and commands from your iPhone.
+* **Phone approvals**: confirming a refused step from the iPhone (today it has
+  to wait for the Mac), and HTTPS for the endpoint without Tailscale.
 
 * **Windows**, milestones W0–W6 in [`docs/WINDOWS.md`](docs/WINDOWS.md),
   starting with a `windows-latest` CI job for the core.
