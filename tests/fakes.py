@@ -30,6 +30,7 @@ from jarvis.platforms.base import (
     PlatformAdapter,
     Reminder,
     RemindersApp,
+    SecretStore,
     SystemControls,
     SystemState,
     TextLine,
@@ -305,6 +306,22 @@ class FakeMessenger(Messenger, MailApp):
         self.emails.append((to, subject, body, send))
 
 
+class FakeSecrets(SecretStore):
+    """Secrets in memory; the real Keychain is never touched in tests."""
+
+    def __init__(self) -> None:
+        self.values: dict[str, str] = {}
+
+    def get(self, name: str) -> str | None:
+        return self.values.get(name)
+
+    def put(self, name: str, value: str) -> None:
+        self.values[name] = value
+
+    def delete(self, name: str) -> bool:
+        return self.values.pop(name, None) is not None
+
+
 class FakePlatform(PlatformAdapter):
     name = "Fake"
 
@@ -323,6 +340,7 @@ class FakePlatform(PlatformAdapter):
         self.contact_book = FakeContacts()
         self.notes_app = FakeNotes()
         self.outbox = FakeMessenger()
+        self.keychain = FakeSecrets()
 
     def find_by_name(
         self, words: Sequence[str], roots: Sequence[Path], *, folders_only: bool
@@ -367,6 +385,9 @@ class FakePlatform(PlatformAdapter):
 
     def mail(self) -> MailApp:
         return self.outbox
+
+    def secrets(self) -> SecretStore:
+        return self.keychain
 
     shortcut_names: tuple[str, ...] = ("Water Eject", "Extract Audio", "Set Brightness")
     shortcut_output: str = ""

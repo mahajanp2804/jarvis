@@ -316,6 +316,21 @@ class MailApp(ABC):
         """Send the email now, or open it in a compose window for you to send."""
 
 
+class SecretStore(ABC):
+    """Secrets such as tokens, kept out of config files and logs (Phase 11)."""
+
+    @abstractmethod
+    def get(self, name: str) -> str | None:
+        """The secret, or None if it isn't set."""
+
+    @abstractmethod
+    def put(self, name: str, value: str) -> None: ...
+
+    @abstractmethod
+    def delete(self, name: str) -> bool:
+        """True if there was a secret to delete."""
+
+
 @dataclass(frozen=True)
 class ServiceStatus:
     """State of the background service as the OS service manager sees it."""
@@ -483,6 +498,9 @@ class PlatformAdapter(ABC):
 
     def mail(self) -> MailApp:
         raise UnsupportedPlatformError(f"Mail isn't available on {self.name}.")
+
+    def secrets(self) -> SecretStore:
+        raise UnsupportedPlatformError(f"Storing secrets isn't implemented on {self.name}.")
 
     def play_alert(self, sound: str, repeats: int = 3) -> None:  # noqa: B027 - optional
         """Play an alert sound in the background, for timers and alarms. Never raises."""

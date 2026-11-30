@@ -45,6 +45,7 @@ from jarvis.platforms.base import (
     PlatformAdapter,
     ProcessStats,
     RemindersApp,
+    SecretStore,
     ServiceManager,
     SystemControls,
     TextLine,
@@ -471,6 +472,11 @@ class MacOSPlatform(PlatformAdapter):
         from jarvis.platforms.macos_messages import MacMail
 
         return MacMail(runner=self._run)
+
+    def secrets(self) -> SecretStore:
+        from jarvis.platforms.macos_secrets import MacKeychain
+
+        return MacKeychain(runner=self._run)
 
     def play_alert(self, sound: str, repeats: int = 3) -> None:
         path = SYSTEM_SOUNDS / f"{sound}.aiff"
