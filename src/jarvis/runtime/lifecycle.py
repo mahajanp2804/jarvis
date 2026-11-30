@@ -39,6 +39,7 @@ from jarvis.runtime.assistant import Assistant, DialogConfirmer
 from jarvis.runtime.control import ControlServer
 from jarvis.runtime.event_loop import EventLoop, SignalBridge
 from jarvis.runtime.hotkeys import Hotkey, HotkeyError, HotkeyListener
+from jarvis.runtime.remote import RemoteServer
 from jarvis.timers.ringer import TimerRinger, ring_message
 from jarvis.timers.store import Timer
 from jarvis.ui.base import HeadlessUI, UserInterface
@@ -48,6 +49,7 @@ from jarvis.voice.speech import SpeechOutput
 log = logging.getLogger(__name__)
 
 SHUTDOWN_GRACE_SECONDS = 10.0
+REMOTE_TOKEN = "remote-token"  # noqa: S105 - the Keychain item's name, not a secret
 SOCKET_PATH_LIMIT = 100
 
 
@@ -136,6 +138,8 @@ class Daemon:
         self.hotkey_error: str | None = None
         self.voice_hotkey: Hotkey | None = None
         self.ringer: TimerRinger | None = None
+        self.remote: RemoteServer | None = None
+        self.remote_state = "off"  # "off", "no token", "listening on host:port", or an error
         self._ui: UserInterface | None = None
         self._speech: SpeechOutput | None = None
         self._cancel = threading.Event()
@@ -179,6 +183,7 @@ class Daemon:
             bridge.install([signal.SIGTERM, signal.SIGINT])
             control.start()
             self._start_ringer(runtime)
+            self._start_remote()
             if not self.headless:
                 listener = self._register_hotkey(loop, assistant)
                 if self.config.voice.push_to_talk:
@@ -225,6 +230,7 @@ class Daemon:
                 "speak_replies": self.config.voice.speak_replies,
                 "push_to_talk": self.voice_hotkey.symbol() if self.voice_hotkey else None,
                 "timers_pending": self._pending_timers(runtime),
+                "remote": self.remote_state,
             }
         if command == "timers-changed":  # a `jarvis` command elsewhere set or cancelled one
             return {"ok": self.ringer.changed() if self.ringer else False}
@@ -249,6 +255,49 @@ class Daemon:
         return {"ok": False, "error": f"unknown command {command!r}"}
 
     # -- internals ---------------------------------------------------------------------
+
+    def _remote_token(self) -> str | None:
+        try:
+            return self.platform.secrets().get(REMOTE_TOKEN)
+        except JarvisError as exc:
+            log.error("Phone requests: can't read the token: %s", exc.message)
+            return None
+
+    def _start_remote(self) -> None:
+        settings = self.config.remote
+        if not settings.enabled:
+            return
+        if not self._remote_token():
+            self.remote_state = "no token"
+            log.error("Phone requests are on but no token is saved: run `jarvis remote setup`")
+            return
+        try:
+            self.remote = RemoteServer(
+                settings.host, settings.port, self._remote_token, self._remote_request
+            )
+        except OSError as exc:
+            self.remote_state = f"couldn't listen on {settings.host}:{settings.port}"
+            log.error("Phone requests unavailable: %s", exc)
+            return
+        self.remote.start()
+        self.remote_state = "listening on {}:{}".format(*self.remote.address)
+
+    def _remote_request(self, text: str) -> tuple[int, str]:
+        """A request from the phone (runs on an HTTP thread): unattended, never asks."""
+        assistant, loop = self.assistant, self.loop
+        if assistant is None or loop is None or loop.stopping:
+            return 503, "Jarvis is starting up or shutting down."
+        if assistant.busy:
+            return 503, "Jarvis is busy with another request. Try again in a moment."
+        future = assistant.submit(text, interactive=False, source="remote", unattended=True)
+        try:
+            reply = future.result(timeout=self.config.service.request_timeout_seconds)
+        except FutureTimeout:
+            return 504, "That's taking a while; check the Mac."
+        except Exception:
+            log.exception("Phone request failed")
+            return 500, "That request failed."
+        return 200, reply.text
 
     def _start_ringer(self, runtime: Runtime) -> None:
         if runtime.timers is None:
@@ -351,6 +400,9 @@ class Daemon:
             except HotkeyError:
                 log.warning("Could not unregister a shortcut", exc_info=True)
         self._cancel.set()
+        if self.remote is not None:
+            self.remote.stop()
+            self.remote = None
         if self.ringer is not None:
             self.ringer.stop()
             if self.runtime is not None and self.runtime.timer_notifier is not None:

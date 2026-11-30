@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import signal
 import subprocess
@@ -76,13 +77,22 @@ class BlockingLLM(FakeLLM):
 
 
 def run_daemon_in_main_thread(
-    short_dir: Path, tmp_path: Path, llm: FakeLLM, script: Any
+    short_dir: Path,
+    tmp_path: Path,
+    llm: FakeLLM,
+    script: Any,
+    settings: dict[str, Any] | None = None,
+    platform: FakePlatform | None = None,
 ) -> tuple[Daemon, float]:
     """Run a headless daemon on the main thread; ``script(paths)`` drives it."""
     config = JarvisConfig.model_validate(
-        {"general": {"log_dir": str(tmp_path / "logs")}, "ai": {"idle_unload_seconds": 0}}
+        {
+            "general": {"log_dir": str(tmp_path / "logs")},
+            "ai": {"idle_unload_seconds": 0},
+            **(settings or {}),
+        }
     )
-    platform = FakePlatform()
+    platform = platform or FakePlatform()
     daemon = Daemon(
         config,
         platform,
@@ -165,6 +175,56 @@ def test_the_service_rings_timers(short_dir: Path, tmp_path: Path, private_timer
     assert daemon.platform.alerts == ["Glass"]  # type: ignore[attr-defined]
     assert [t.label for t in store.pending()] == ["standup"]
     assert daemon.ringer is None or not daemon.ringer.running
+
+
+def free_port() -> int:
+    import socket
+
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return int(sock.getsockname()[1])
+
+
+def test_phone_requests_run_unattended(short_dir: Path, tmp_path: Path) -> None:
+    import urllib.request
+
+    platform = FakePlatform()
+    platform.apps.running.add("Notes")
+    platform.keychain.put("remote-token", "phone-token-1")
+    port = free_port()
+    replies: dict[str, Any] = {}
+
+    def ask(text: str) -> tuple[int, str]:
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}/ask",
+            data=json.dumps({"text": text}).encode(),
+            headers={"Authorization": "Bearer phone-token-1", "Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310 - local
+            return response.status, json.load(response)["text"]
+
+    def script(paths: DaemonPaths) -> None:
+        replies["status"] = send_request(paths.socket, {"cmd": "status"})
+        replies["open"] = ask("open safari")
+        replies["quit"] = ask("quit notes")
+
+    settings = {"remote": {"enabled": True, "host": "127.0.0.1", "port": port}}
+    run_daemon_in_main_thread(short_dir, tmp_path, FakeLLM(), script, settings, platform)
+    assert replies["status"]["remote"] == f"listening on 127.0.0.1:{port}"
+    assert replies["open"] == (200, "Opened Safari.")
+    assert replies["quit"][0] == 200 and "needs your OK at the Mac" in replies["quit"][1]
+    assert platform.apps.launched == ["Safari"] and platform.apps.quit_requests == []
+
+
+def test_phone_requests_need_a_token(short_dir: Path, tmp_path: Path) -> None:
+    replies: dict[str, Any] = {}
+
+    def script(paths: DaemonPaths) -> None:
+        replies["status"] = send_request(paths.socket, {"cmd": "status"})
+
+    settings = {"remote": {"enabled": True, "host": "127.0.0.1", "port": free_port()}}
+    daemon, _ = run_daemon_in_main_thread(short_dir, tmp_path, FakeLLM(), script, settings)
+    assert replies["status"]["remote"] == "no token" and daemon.remote is None
 
 
 def test_shutdown_aborts_an_in_flight_model_request(short_dir: Path, tmp_path: Path) -> None:

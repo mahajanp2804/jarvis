@@ -424,6 +424,31 @@ class N8nConfig(_Section):
         return self
 
 
+class RemoteConfig(_Section):
+    """Requests from your phone (an Apple Shortcut), served by the background service.
+
+    Off by default. Needs a token: `jarvis remote setup` makes one and keeps it in the
+    Keychain. Requests run unattended: anything that would ask is refused.
+    """
+
+    enabled: bool = False
+    # Address to listen on: "0.0.0.0" for every network this Mac is on, or one address,
+    # such as your Tailscale address (100.x.y.z), so only that network can reach Jarvis.
+    host: str = "0.0.0.0"  # noqa: S104 - off by default; token-protected when on
+    port: int = Field(default=8765, ge=1024, le=65535)
+
+    @field_validator("host")
+    @classmethod
+    def _ip_address(cls, value: str) -> str:
+        import ipaddress
+
+        try:
+            ipaddress.ip_address(value)
+        except ValueError as exc:
+            raise ValueError("host must be an IP address, e.g. 0.0.0.0 or 100.64.0.5") from exc
+        return value
+
+
 class MemoryConfig(_Section):
     """Persistent memory (SQLite): remembered preferences and task history.
 
@@ -531,6 +556,7 @@ class JarvisConfig(_Section):
     weather: WeatherConfig = Field(default_factory=WeatherConfig)
     timers: TimersConfig = Field(default_factory=TimersConfig)
     n8n: N8nConfig = Field(default_factory=N8nConfig)
+    remote: RemoteConfig = Field(default_factory=RemoteConfig)
 
     @model_validator(mode="after")
     def _distinct_hotkeys(self) -> JarvisConfig:
@@ -746,6 +772,15 @@ workflows = []
 # webhook = "jarvis/slack"        # the path after /webhook/
 # description = "post a message to the team channel"
 # risk = "high"                   # low: no question; medium: asks; high: always asks
+
+[remote]
+# Requests from your iPhone (an Apple Shortcut) to the background service. Off by
+# default. `jarvis remote setup` makes the token (kept in the Keychain) and explains
+# the Shortcut. Requests run unattended: anything that would ask is refused.
+enabled = false
+# "0.0.0.0": every network this Mac is on. Or one address, e.g. your Tailscale address.
+host = "0.0.0.0"
+port = 8765
 """
 
 
