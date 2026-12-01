@@ -42,7 +42,7 @@ permission-gated actions on your computer:
   (on-device whisper.cpp); and spoken replies with the built-in macOS voices.
   Both are off by default.
 
-> **Status: version 0.12.1.** The original six phases are done, plus Phase 7
+> **Status: version 0.12.2.** The original six phases are done, plus Phase 7
 > (groundwork for Siri-style features), Phase 8 (everyday commands), Phase 9
 > (personal apps), Phase 10 (voice follow-ups and other languages), Phase 11
 > (n8n and the iPhone) and Phase 12 (approvals and HTTPS for the iPhone). Works
@@ -188,7 +188,7 @@ That keeps your data. To remove everything, also delete:
 | `files.*` | `search`, `list`, `read`, `create`, `rename`, `move`, `organize`, `trash`, `open` | read-only → high | Sandboxed paths; never overwrites; no permanent delete (`trash` is recoverable and always asks) |
 | `projects.*` | `find`, `inspect` | read-only | Finds code projects; works out run/test/setup commands (venv, npm scripts, Makefile, README) |
 | `terminal.*` | `run`, `list`, `output`, `stop`, `open` | per command | Allowlisted commands, no shell; servers run in the background and are stopped when Jarvis exits |
-| `browser.*` | `open`, `search`, `read`, `click`, `type`, `close` | low → high | Your installed Chrome with a separate profile; DOM element refs, never coordinates |
+| `browser.*` | `open`, `search`, `read`, `click`, `type`, `close` | low → high | Your installed Chrome with a separate profile (sign in once with `jarvis browser login`); DOM element refs, never coordinates |
 | `screen.*` | `read_text`, `capture` | medium (asks every time) | **Off by default.** On-device OCR (Apple Vision); captures deleted after reading |
 | `memory.*` | `remember`, `forget`, `list`, `history` | low / read-only | Preferences you state; refuses secrets; asks first after outside content was read. No tool can clear memory |
 | `system.*` | `status`, `volume`, `wifi`, `sleep_display` | read-only / low; Wi-Fi off is medium | Built-in commands only (`osascript` Standard Additions, `networksetup`, `pmset`); each change reads the state back |
@@ -203,6 +203,28 @@ That keeps your data. To remove everything, also delete:
 | `mail.*` | `draft`, `send` | low / high (sending always asks) | A draft opens filled in for you to send yourself |
 | `n8n.*` | `run` | per workflow (low / medium / high) | Only the workflows listed in `[n8n] workflows`, at a loopback n8n by default; the answer is outside content. No tool unless workflows are set up |
 | `shortcuts.*` | `list`, `run` | read-only / medium | Your Apple Shortcuts. Running asks first (Jarvis can't see what a shortcut does) unless listed in `[shortcuts] trusted`; output is outside content |
+
+### Signing in for the browser
+
+Jarvis's browser opens signed out at first: it uses its own Chrome profile,
+not yours. It can't use your personal profile, because since version 136
+Chrome refuses to let any automation tool control its default profile, and
+macOS keeps other apps out of Chrome's data folder. Sign-ins made in Jarvis's
+profile do stay, so sign in once:
+
+```bash
+jarvis browser login             # Google (Gmail, YouTube, Drive…)
+jarvis browser login github.com  # any other site
+```
+
+This opens Jarvis's profile in a plain Chrome window, separate from your own
+Chrome and with no automation attached, because Google refuses to sign in
+while a browser is being automated. Sign in, close the window, and Jarvis's
+browser is signed in from then on. Your own profile isn't touched or copied.
+Jarvis still never types passwords and asks before buying, sending or posting.
+Turning on Chrome sync in that window would also bring your saved passwords,
+which Chrome may fill in on pages Jarvis opens, so signing in to the sites is
+enough.
 
 ### How the terminal decides
 
@@ -857,7 +879,7 @@ with no platform adapter, evidence that the core is portable).
   confirmations and stop rules keep that safe, but not always efficient.
 * Several search engines (DuckDuckGo, Brave, Startpage) show bot checks to
   automated browsers, so the default search is Bing. Pages that need a login
-  are handed to you.
+  are handed to you: sign in once with `jarvis browser login SITE`.
 * OCR can't always tell a lone `0` from `O` in the system font.
 * The context window (8192 tokens) bounds how much tool output the model sees
   per request. Older results are shortened automatically.
