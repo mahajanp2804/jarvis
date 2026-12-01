@@ -185,35 +185,77 @@ def free_port() -> int:
         return int(sock.getsockname()[1])
 
 
-def test_phone_requests_run_unattended(short_dir: Path, tmp_path: Path) -> None:
+def phone(port: int, path: str, payload: dict[str, Any]) -> tuple[int, dict[str, Any]]:
+    import urllib.error
     import urllib.request
 
+    request = urllib.request.Request(
+        f"http://127.0.0.1:{port}{path}",
+        data=json.dumps(payload).encode(),
+        headers={"Authorization": "Bearer phone-token-1", "Content-Type": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310 - local
+            return response.status, json.load(response)
+    except urllib.error.HTTPError as exc:
+        return exc.code, json.load(exc)
+
+
+def phone_daemon(
+    short_dir: Path, tmp_path: Path, script: Any, *, approvals: bool
+) -> tuple[FakePlatform, int]:
     platform = FakePlatform()
     platform.apps.running.add("Notes")
     platform.keychain.put("remote-token", "phone-token-1")
     port = free_port()
+    settings = {
+        "remote": {"enabled": True, "host": "127.0.0.1", "port": port, "approvals": approvals}
+    }
+    run_daemon_in_main_thread(
+        short_dir, tmp_path, FakeLLM(), lambda p: script(p, port), settings, platform
+    )
+    return platform, port
+
+
+def test_phone_requests_are_approved_on_the_phone(short_dir: Path, tmp_path: Path) -> None:
     replies: dict[str, Any] = {}
 
-    def ask(text: str) -> tuple[int, str]:
-        request = urllib.request.Request(
-            f"http://127.0.0.1:{port}/ask",
-            data=json.dumps({"text": text}).encode(),
-            headers={"Authorization": "Bearer phone-token-1", "Content-Type": "application/json"},
-        )
-        with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310 - local
-            return response.status, json.load(response)["text"]
-
-    def script(paths: DaemonPaths) -> None:
+    def script(paths: DaemonPaths, port: int) -> None:
         replies["status"] = send_request(paths.socket, {"cmd": "status"})
-        replies["open"] = ask("open safari")
-        replies["quit"] = ask("quit notes")
+        replies["open"] = phone(port, "/ask", {"text": "open safari"})
+        replies["question"] = phone(port, "/ask", {"text": "quit notes"})
+        approval = replies["question"][1]["approval"]
+        replies["approved"] = phone(port, "/approve", {"id": approval, "answer": "yes"})
+        replies["again"] = phone(port, "/approve", {"id": approval, "answer": "yes"})
 
-    settings = {"remote": {"enabled": True, "host": "127.0.0.1", "port": port}}
-    run_daemon_in_main_thread(short_dir, tmp_path, FakeLLM(), script, settings, platform)
+    platform, port = phone_daemon(short_dir, tmp_path, script, approvals=True)
     assert replies["status"]["remote"] == f"listening on 127.0.0.1:{port}"
-    assert replies["open"] == (200, "Opened Safari.")
-    assert replies["quit"][0] == 200 and "needs your OK at the Mac" in replies["quit"][1]
-    assert platform.apps.launched == ["Safari"] and platform.apps.quit_requests == []
+    assert replies["open"] == (200, {"text": "Opened Safari."})
+    status, question = replies["question"]
+    assert status == 200 and question["text"].startswith("Quit Notes")
+    assert replies["approved"][0] == 200 and "Quit Notes" in replies["approved"][1]["text"]
+    assert replies["again"][0] == 410  # an approval works once
+    assert platform.apps.launched == ["Safari"] and platform.apps.quit_requests == ["Notes"]
+
+
+def test_cancel_on_the_phone_and_approvals_off(short_dir: Path, tmp_path: Path) -> None:
+    replies: dict[str, Any] = {}
+
+    def cancel(paths: DaemonPaths, port: int) -> None:
+        approval = phone(port, "/ask", {"text": "quit notes"})[1]["approval"]
+        replies["cancelled"] = phone(port, "/approve", {"id": approval, "answer": "no"})
+
+    platform, _ = phone_daemon(short_dir, tmp_path, cancel, approvals=True)
+    assert "not confirmed on your phone" in replies["cancelled"][1]["text"]
+    assert platform.apps.quit_requests == []
+
+    def refuse(paths: DaemonPaths, port: int) -> None:
+        replies["refused"] = phone(port, "/ask", {"text": "quit notes"})
+
+    platform, _ = phone_daemon(short_dir, tmp_path, refuse, approvals=False)
+    status, refused = replies["refused"]
+    assert status == 200 and "approval" not in refused
+    assert "needs your OK at the Mac" in refused["text"] and platform.apps.quit_requests == []
 
 
 def test_phone_requests_need_a_token(short_dir: Path, tmp_path: Path) -> None:

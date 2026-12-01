@@ -4,7 +4,10 @@ Off by default (``[remote] enabled``). An Apple Shortcut on the iPhone sends::
 
     POST /ask   Authorization: Bearer <token>   {"text": "what's on my calendar today?"}
 
-and gets ``{"text": "<the reply>"}`` back to show or speak.
+and gets ``{"text": "<the reply>"}`` back to show or speak. When a step needs
+your OK, the answer is the question instead, with ``"approval": "<id>"``; the
+Shortcut shows Approve / Cancel and sends ``POST /approve {"id": ..., "answer":
+"yes" | "no"}``, whose answer is the final reply (or the next question).
 
 Security:
 
@@ -39,8 +42,11 @@ MAX_TEXT = 1000
 MAX_FAILURES = 5
 LOCKOUT_SECONDS = 600.0
 
-# text -> (HTTP status, reply text)
-Handler = Callable[[str], tuple[int, str]]
+# (text, client address) -> (HTTP status, {"text": ..., maybe "approval": id})
+Handler = Callable[[str, str], tuple[int, dict[str, str]]]
+# (approval id, approve?, client address) -> the same
+Approver = Callable[[str, bool, str], tuple[int, dict[str, str]]]
+_YES = {"yes", "y", "approve", "approved", "ok", "true", "1"}
 
 
 class Lockout:
@@ -86,10 +92,12 @@ class RemoteServer:
         token: Callable[[], str | None],
         handle: Handler,
         *,
+        approve: Approver | None = None,
         lockout: Lockout | None = None,
     ) -> None:
         self._token = token
         self._handle = handle
+        self._approve = approve
         self._lockout = lockout or Lockout()
         server = self
 
@@ -139,7 +147,9 @@ class RemoteServer:
     def _post(self, request: Any) -> None:
         client = request.client_address[0]
         reply = request._reply
-        if request.path != "/ask":
+        if request.path not in ("/ask", "/approve") or (
+            request.path == "/approve" and self._approve is None
+        ):
             reply(404, {"error": "not found"})
             return
         if self._lockout.locked(client):
@@ -158,13 +168,34 @@ class RemoteServer:
         if length <= 0 or length > MAX_BODY:
             reply(413 if length > MAX_BODY else 400, {"error": "send a short request"})
             return
-        text = _request_text(request.rfile.read(length), request.headers.get("Content-Type", ""))
+        body = request.rfile.read(length)
+        if request.path == "/approve" and self._approve is not None:
+            fields = _json_fields(body)
+            question_id, answer = fields.get("id", ""), fields.get("answer", "").lower()
+            if not question_id or not answer:
+                reply(400, {"error": 'send {"id": "...", "answer": "yes" or "no"}'})
+                return
+            status, payload = self._approve(question_id, answer in _YES, client)
+            log.info("Phone answer from %s: %d", client, status)
+            reply(status, payload)
+            return
+        text = _request_text(body, request.headers.get("Content-Type", ""))
         if not text:
             reply(400, {"error": 'send {"text": "..."}'})
             return
-        status, answer = self._handle(text)
+        status, payload = self._handle(text, client)
         log.info("Phone request from %s: %d", client, status)  # never the words
-        reply(status, {"text": answer})
+        reply(status, payload)
+
+
+def _json_fields(body: bytes) -> dict[str, str]:
+    try:
+        data = json.loads(body.decode("utf-8", errors="replace"))
+    except ValueError:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(k): str(v).strip()[:200] for k, v in data.items() if isinstance(v, str | bool)}
 
 
 def _request_text(body: bytes, content_type: str) -> str:

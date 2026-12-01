@@ -22,6 +22,7 @@ import signal
 import tempfile
 import threading
 import time
+from concurrent.futures import Future
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
 from datetime import timedelta
@@ -35,6 +36,7 @@ from jarvis.config import JarvisConfig
 from jarvis.errors import JarvisError
 from jarvis.paths import runtime_dir
 from jarvis.platforms.base import PlatformAdapter
+from jarvis.runtime.approvals import ApprovalDesk
 from jarvis.runtime.assistant import Assistant, DialogConfirmer
 from jarvis.runtime.control import ControlServer
 from jarvis.runtime.event_loop import EventLoop, SignalBridge
@@ -139,6 +141,8 @@ class Daemon:
         self.voice_hotkey: Hotkey | None = None
         self.ringer: TimerRinger | None = None
         self.remote: RemoteServer | None = None
+        self._approvals = ApprovalDesk()
+        self._remote_future: Future[Reply] | None = None
         self.remote_state = "off"  # "off", "no token", "listening on host:port", or an error
         self._ui: UserInterface | None = None
         self._speech: SpeechOutput | None = None
@@ -273,7 +277,11 @@ class Daemon:
             return
         try:
             self.remote = RemoteServer(
-                settings.host, settings.port, self._remote_token, self._remote_request
+                settings.host,
+                settings.port,
+                self._remote_token,
+                self._remote_request,
+                approve=self._remote_answer if settings.approvals else None,
             )
         except OSError as exc:
             self.remote_state = f"couldn't listen on {settings.host}:{settings.port}"
@@ -282,22 +290,44 @@ class Daemon:
         self.remote.start()
         self.remote_state = "listening on {}:{}".format(*self.remote.address)
 
-    def _remote_request(self, text: str) -> tuple[int, str]:
-        """A request from the phone (runs on an HTTP thread): unattended, never asks."""
+    def _remote_request(self, text: str, client: str) -> tuple[int, dict[str, str]]:
+        """A request from the phone (runs on an HTTP thread): unattended. With approvals
+        on, a step that needs your OK is asked on the phone; otherwise it's refused."""
         assistant, loop = self.assistant, self.loop
         if assistant is None or loop is None or loop.stopping:
-            return 503, "Jarvis is starting up or shutting down."
+            return 503, {"text": "Jarvis is starting up or shutting down."}
         if assistant.busy:
-            return 503, "Jarvis is busy with another request. Try again in a moment."
-        future = assistant.submit(text, interactive=False, source="remote", unattended=True)
+            return 503, {"text": "Jarvis is busy with another request. Try again in a moment."}
+        approve = self._approvals.for_client(client) if self.config.remote.approvals else None
+        future = assistant.submit(
+            text, interactive=False, source="remote", unattended=True, approve=approve
+        )
+        self._remote_future = future
+        return self._remote_outcome(future)
+
+    def _remote_answer(
+        self, question_id: str, approve: bool, client: str
+    ) -> tuple[int, dict[str, str]]:
+        """Approve / Cancel from the phone: resume the request, then answer as for /ask."""
+        future = self._remote_future
+        if future is None or not self._approvals.answer(question_id, client, approve):
+            return 410, {"text": "That question has expired or was already answered."}
+        return self._remote_outcome(future)
+
+    def _remote_outcome(self, future: Future[Reply]) -> tuple[int, dict[str, str]]:
+        timeout = self.config.service.request_timeout_seconds
+        question = self._approvals.wait(future, timeout)
+        if question is not None:
+            return 200, {"text": question.prompt.removeprefix("Jarvis wants to: "),
+                         "approval": question.id}  # fmt: skip
         try:
-            reply = future.result(timeout=self.config.service.request_timeout_seconds)
+            reply = future.result(timeout=0)
         except FutureTimeout:
-            return 504, "That's taking a while; check the Mac."
+            return 504, {"text": "That's taking a while; check the Mac."}
         except Exception:
             log.exception("Phone request failed")
-            return 500, "That request failed."
-        return 200, reply.text
+            return 500, {"text": "That request failed."}
+        return 200, {"text": reply.text}
 
     def _start_ringer(self, runtime: Runtime) -> None:
         if runtime.timers is None:

@@ -436,6 +436,9 @@ class RemoteConfig(_Section):
     # such as your Tailscale address (100.x.y.z), so only that network can reach Jarvis.
     host: str = "0.0.0.0"  # noqa: S104 - off by default; token-protected when on
     port: int = Field(default=8765, ge=1024, le=65535)
+    # When a step needs your OK, ask on the phone (Approve / Cancel) instead of
+    # refusing it. Answers expire after two minutes.
+    approvals: bool = True
 
     @field_validator("host")
     @classmethod
@@ -781,6 +784,8 @@ enabled = false
 # "0.0.0.0": every network this Mac is on. Or one address, e.g. your Tailscale address.
 host = "0.0.0.0"
 port = 8765
+# Ask on the phone (Approve / Cancel) when a step needs your OK; false: refuse it.
+approvals = true
 """
 
 

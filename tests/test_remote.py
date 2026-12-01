@@ -35,11 +35,19 @@ def handled() -> list[str]:
 
 @pytest.fixture
 def server(handled: list[str], clock: Clock) -> Iterator[RemoteServer]:
-    def handle(text: str) -> tuple[int, str]:
+    def handle(text: str, client: str) -> tuple[int, dict[str, str]]:
         handled.append(text)
-        return 200, f"Done: {text}"
+        if text == "quit notes":
+            return 200, {"text": "Quit Notes", "approval": "q1"}
+        return 200, {"text": f"Done: {text}"}
 
-    remote = RemoteServer("127.0.0.1", 0, lambda: TOKEN, handle, lockout=Lockout(clock=clock))
+    def approve(question_id: str, yes: bool, client: str) -> tuple[int, dict[str, str]]:
+        handled.append(f"{question_id}:{'yes' if yes else 'no'}:{client}")
+        return 200, {"text": "Quit Notes." if yes else "Cancelled."}
+
+    remote = RemoteServer(
+        "127.0.0.1", 0, lambda: TOKEN, handle, approve=approve, lockout=Lockout(clock=clock)
+    )
     remote.start()
     yield remote
     remote.stop()
@@ -103,9 +111,33 @@ def test_only_small_requests_to_ask(server: RemoteServer, handled: list[str]) ->
 
 
 def test_no_token_saved_means_nothing_is_accepted(handled: list[str]) -> None:
-    remote = RemoteServer("127.0.0.1", 0, lambda: None, lambda t: (200, t))
+    remote = RemoteServer("127.0.0.1", 0, lambda: None, lambda t, c: (200, {"text": t}))
     remote.start()
     try:
         assert call(remote)[0] == 401
+    finally:
+        remote.stop()
+
+
+def test_a_question_and_its_answer(server: RemoteServer, handled: list[str]) -> None:
+    assert call(server, b'{"text": "quit notes"}') == (
+        200, {"text": "Quit Notes", "approval": "q1"},
+    )  # fmt: skip
+    assert call(server, b'{"id": "q1", "answer": "Approve"}', path="/approve") == (
+        200, {"text": "Quit Notes."},
+    )  # fmt: skip
+    assert call(server, b'{"id": "q1", "answer": "no"}', path="/approve")[1] == {
+        "text": "Cancelled."
+    }
+    assert handled[1:] == ["q1:yes:127.0.0.1", "q1:no:127.0.0.1"]
+    assert call(server, b'{"id": "q1"}', path="/approve")[0] == 400
+    assert call(server, b'{"id": "q1", "answer": "yes"}', path="/approve", token="bad")[0] == 401
+
+
+def test_no_approve_path_when_approvals_are_off(handled: list[str]) -> None:
+    remote = RemoteServer("127.0.0.1", 0, lambda: TOKEN, lambda t, c: (200, {"text": t}))
+    remote.start()
+    try:
+        assert call(remote, b'{"id": "q1", "answer": "yes"}', path="/approve")[0] == 404
     finally:
         remote.stop()
