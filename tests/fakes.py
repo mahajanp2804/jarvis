@@ -341,6 +341,7 @@ class FakePlatform(PlatformAdapter):
         self.notes_app = FakeNotes()
         self.outbox = FakeMessenger()
         self.keychain = FakeSecrets()
+        self.urls: list[tuple[str, str | None]] = []
 
     def find_by_name(
         self, words: Sequence[str], roots: Sequence[Path], *, folders_only: bool
@@ -349,6 +350,9 @@ class FakePlatform(PlatformAdapter):
 
     def open_path(self, path: Path, app: AppInfo | None = None) -> None:
         self.opened.append((path, app.name if app else None))
+
+    def open_url(self, url: str, app: AppInfo | None = None) -> None:
+        self.urls.append((url, app.name if app else None))
 
     def list_shortcuts(self) -> list[str]:
         return list(self.shortcut_names)

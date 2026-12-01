@@ -451,6 +451,10 @@ class PlatformAdapter(ABC):
         """Open a file or folder with its default app, or with ``app``."""
         raise UnsupportedPlatformError(f"Opening files isn't implemented on {self.name}.")
 
+    def open_url(self, url: str, app: AppInfo | None = None) -> None:
+        """Open a web address in the user's default browser, or in ``app``."""
+        raise UnsupportedPlatformError(f"Opening websites isn't implemented on {self.name}.")
+
     def open_terminal(self, folder: Path) -> None:
         """Open a terminal window in ``folder``."""
         raise UnsupportedPlatformError(f"Opening a terminal isn't implemented on {self.name}.")

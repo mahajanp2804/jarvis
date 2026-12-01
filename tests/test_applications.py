@@ -234,3 +234,59 @@ def test_list_multiword_query_falls_back_to_any_word(make_runtime: MakeRuntime) 
     assert result.data["apps"] == ["Photo Booth", "Photos", "TextEdit"]  # type: ignore[attr-defined]
     _, _, result = run(runtime, "apps.list", query="photo booth")
     assert result.data["apps"] == ["Photo Booth"]  # type: ignore[attr-defined]
+
+
+# -- websites in the user's own browser ------------------------------------------------------
+
+
+def test_websites_open_in_your_own_browser(
+    make_runtime: MakeRuntime, fake_platform: FakePlatform
+) -> None:
+    from jarvis.api.schemas import ToolCall
+
+    runtime, confirmer = make_runtime(confirm=False)
+    opened = runtime.dispatcher.execute(
+        ToolCall(tool="apps.open_url", arguments={"url": "youtube.com"})
+    )
+    assert opened.message == "Opened https://youtube.com in your browser."
+    assert confirmer.prompts == []  # low risk, like opening an app
+    in_safari = runtime.dispatcher.execute(
+        ToolCall(tool="apps.open_url", arguments={"url": "https://github.com", "app": "safari"})
+    )
+    assert in_safari.message == "Opened https://github.com in Safari."
+    assert fake_platform.urls == [("https://youtube.com", None), ("https://github.com", "Safari")]
+
+
+@pytest.mark.parametrize("url", ["youtube", "javascript:alert(1)", "file:///etc/passwd"])
+def test_only_web_addresses(
+    make_runtime: MakeRuntime, fake_platform: FakePlatform, url: str
+) -> None:
+    from jarvis.api.schemas import ToolCall, ToolStatus
+
+    runtime, _ = make_runtime()
+    result = runtime.dispatcher.execute(ToolCall(tool="apps.open_url", arguments={"url": url}))
+    assert result.status is ToolStatus.FAILED and fake_platform.urls == []
+
+
+def test_mac_open_url_uses_the_default_browser_or_the_app() -> None:
+    import subprocess
+    from pathlib import Path
+    from typing import Any
+
+    from jarvis.platforms.base import AppInfo
+    from jarvis.platforms.macos import MacOSPlatform
+
+    calls: list[list[str]] = []
+
+    def runner(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[str]:
+        calls.append(argv)
+        return subprocess.CompletedProcess(argv, 0, "", "")
+
+    mac = MacOSPlatform(runner=runner)
+    mac.open_url("https://youtube.com")
+    chrome = AppInfo("Google Chrome", Path("/Applications/Google Chrome.app"), "com.google.Chrome")
+    mac.open_url("https://github.com", chrome)
+    assert calls == [
+        ["/usr/bin/open", "https://youtube.com"],
+        ["/usr/bin/open", "-a", "/Applications/Google Chrome.app", "https://github.com"],
+    ]

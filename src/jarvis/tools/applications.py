@@ -13,6 +13,7 @@ import difflib
 import re
 import threading
 import time
+import urllib.parse
 from collections.abc import Callable, Sequence
 from enum import Enum
 from pathlib import Path
@@ -26,6 +27,7 @@ from jarvis.errors import (
     AppNameUnclearError,
     AppNotFoundError,
     PolicyDeniedError,
+    ToolInputError,
 )
 from jarvis.platforms.base import AppControlAdapter, AppInfo
 from jarvis.runtime.permissions import Decision, PolicyEngine
@@ -51,6 +53,31 @@ class ListAppsArgs(BaseModel):
         description="one word the app name contains, e.g. 'photo'",
     )
     limit: int = Field(default=50, ge=1, le=500, description="Maximum names to return")
+
+
+class OpenUrlArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    url: str = Field(min_length=3, max_length=2000, description='e.g. "youtube.com"')
+    app: str | None = Field(
+        default=None, max_length=100, description="a browser by name; default: the user's"
+    )
+
+
+_SCHEME = re.compile(r"^[a-z][a-z0-9+.-]*:(?!\d)", re.IGNORECASE)
+
+
+def web_address(text: str) -> str:
+    """ "youtube.com" -> "https://youtube.com"; only http(s) web addresses."""
+    address = text.strip()
+    if "://" not in address and _SCHEME.match(address):
+        raise ToolInputError(f"“{address}” isn't a web address.")
+    url = address if "://" in address else f"https://{address}"
+    parts = urllib.parse.urlsplit(url)
+    if parts.scheme not in ("http", "https") or not parts.hostname or "." not in parts.hostname:
+        raise ToolInputError(
+            f"“{text}” isn't a web address.", hint='Give the site\'s address, e.g. "youtube.com".'
+        )
+    return url
 
 
 class AppNameArgs(BaseModel):
@@ -256,7 +283,9 @@ class ApplicationTools:
         config: ApplicationsConfig,
         *,
         poll_interval: float = 0.1,
+        open_url: Callable[[str, AppInfo | None], None] | None = None,
     ) -> None:
+        self._open_url = open_url  # the platform's: the user's own browser
         self._adapter = adapter
         self._catalog = catalog
         self._policy = policy
@@ -280,6 +309,21 @@ class ApplicationTools:
                 risk=RiskLevel.LOW,
                 prepare=self._prepare_open,
                 idempotent=True,  # opening an open app just brings it to the front
+            ),
+            *(
+                [
+                    ToolSpec(
+                        name="apps.open_url",
+                        description="Open a website in the user's own browser, signed in. "
+                        "Use browser.* only to read or act on a page.",
+                        args_model=OpenUrlArgs,
+                        risk=RiskLevel.LOW,
+                        prepare=self._prepare_open_url,
+                        idempotent=True,
+                    )
+                ]
+                if self._open_url is not None
+                else []
             ),
             ToolSpec(
                 name="apps.quit",
@@ -319,6 +363,27 @@ class ApplicationTools:
                 return _Wait.TIMED_OUT
             if cancel.wait(self._poll_interval):
                 return _Wait.CANCELLED
+
+    # -- apps.open_url -------------------------------------------------------------
+
+    def _prepare_open_url(self, args: OpenUrlArgs) -> PreparedAction:
+        url = web_address(args.url)
+        app = self._resolve_permitted(args.app) if args.app else None
+        opener = self._open_url
+        if opener is None:  # the tool only exists with an opener
+            raise ToolInputError("Opening websites isn't available here.")
+        where = f" in {app.name}" if app else " in your browser"
+
+        def run(cancel: threading.Event) -> ToolResult:
+            opener(url, app)
+            return ToolResult(
+                tool="apps.open_url",
+                status=ToolStatus.SUCCESS,
+                message=f"Opened {url}{where}.",
+                data={"url": url, "app": app.name if app else None},
+            )
+
+        return PreparedAction(description=f"Open {url}{where}", run=run)
 
     # -- apps.list ---------------------------------------------------------------
 

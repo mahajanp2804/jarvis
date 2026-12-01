@@ -407,6 +407,18 @@ class MacOSPlatform(PlatformAdapter):
             detail = (proc.stderr or proc.stdout).strip() or f"exit code {proc.returncode}"
             raise ToolExecutionError(f"macOS could not open {path.name}: {detail}")
 
+    def open_url(self, url: str, app: AppInfo | None = None) -> None:
+        if not url.startswith(("http://", "https://")):
+            raise ToolExecutionError(f"Not a web address: {url}")
+        argv = [OPEN_BIN, "-a", str(app.path), url] if app else [OPEN_BIN, url]
+        try:
+            proc = self._run(argv, capture_output=True, text=True, timeout=15)
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise ToolExecutionError(f"Could not open {url}: {exc}") from exc
+        if proc.returncode != 0:
+            detail = (proc.stderr or proc.stdout).strip() or f"exit code {proc.returncode}"
+            raise ToolExecutionError(f"macOS could not open {url}: {detail}")
+
     def screen_capture_allowed(self) -> bool | None:
         try:
             import Quartz

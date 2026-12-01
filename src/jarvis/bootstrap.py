@@ -178,8 +178,9 @@ def build_runtime(
     )
     policy = PolicyEngine(config.policy)
     app_tools = ApplicationTools(
-        platform.apps, catalog, policy, app_cfg, poll_interval=poll_interval
-    )
+        platform.apps, catalog, policy, app_cfg, poll_interval=poll_interval,
+        open_url=platform.open_url,
+    )  # fmt: skip
     paths = build_path_policy(config)
     file_tools = FileTools(
         platform,
