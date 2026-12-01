@@ -185,16 +185,17 @@ The prompt cache's own before/after comparison is in the README, under
 `jarvis voice benchmark`: 6 test commands, each synthesized with a system voice
 and transcribed by a fresh worker process. Wall time covers the whole worker:
 process start, imports, model load and transcription. Recording time isn't
-included.
+included. Re-measured on 2 December 2026 (Jarvis 0.12.3), when the project
+command became "open my Recipe Book Planner project and run it".
 
 | Voice (accent) | Whisper on | Exact | Wall / request | Transcription | CPU / request | Peak worker memory |
 |---|---|---|---|---|---|---|
 | Rishi (Indian English; this Mac's system voice) | CPU | 6/6 | 0.44 s | 0.20 s | 0.83 s | 242 MB |
-| Rishi | GPU (Metal) | 6/6 | 0.34 s | 0.10 s | 0.18 s | 222 MB |
-| Samantha (US English) | CPU | 6/6 | 0.43 s | 0.20 s | 0.83 s | 242 MB |
-| Karen (Australian English) | CPU | 4/6 | 0.44 s | 0.20 s | 0.84 s | 242 MB |
+| Rishi | GPU (Metal) | 6/6 | 0.35 s | 0.10 s | 0.19 s | 221 MB |
+| Samantha (US English) | CPU | 6/6 | 0.44 s | 0.20 s | 0.83 s | 242 MB |
+| Karen (Australian English) | CPU | 4/6 | 0.44 s | 0.20 s | 0.83 s | 242 MB |
 
-Karen's two misses: "open my stock price, predict a project and run it" and
+Karen's two misses: "open my recipe book plan a project and run it" and
 "run the morning setup work flow". Workflow commands now accept "work flow".
 The first miss still reaches the planner as an ordinary request, and you see
 and can correct every transcript before it runs.
