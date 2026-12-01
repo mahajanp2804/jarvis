@@ -4,6 +4,22 @@ Versions follow the development phases: `0.<phase>.<fix>` until 1.0. Dates are
 when each phase was finished. Earlier phases had no version bump; their
 entries are reconstructed from the commit history.
 
+## 0.12.1: Phone HTTPS certificates that every TLS stack accepts (2026-12-01)
+
+- 0.12.0's certificate was both its own authority and the server certificate.
+  Older OpenSSL builds, such as the one in python.org's Python (the macOS CI
+  runners), rejected it with "unsuitable certificate purpose". `jarvis remote
+  cert` now makes a "Jarvis on this Mac" certificate authority, which is what
+  the iPhone trusts, and signs a separate server certificate with it (not a
+  CA, server authentication only).
+- Every setting is in a config file Jarvis writes. Keys are RSA-2048 with
+  SHA-256 signatures, since LibreSSL would otherwise sign with SHA-1 and write
+  EC keys that strict TLS rejects. Checked with LibreSSL and OpenSSL 3, with
+  strict verification.
+- After an address change, `jarvis remote cert` signs a new server certificate
+  with the same authority, so the iPhone needs nothing new; `--new` replaces
+  the authority.
+
 ## 0.12.0: Approvals and HTTPS for the iPhone (Phase 12, 2026-12-01)
 
 - **Approve on the phone**: when a phone request reaches a step that needs

@@ -42,7 +42,7 @@ permission-gated actions on your computer:
   (on-device whisper.cpp); and spoken replies with the built-in macOS voices.
   Both are off by default.
 
-> **Status: version 0.12.0.** The original six phases are done, plus Phase 7
+> **Status: version 0.12.1.** The original six phases are done, plus Phase 7
 > (groundwork for Siri-style features), Phase 8 (everyday commands), Phase 9
 > (personal apps), Phase 10 (voice follow-ups and other languages), Phase 11
 > (n8n and the iPhone) and Phase 12 (approvals and HTTPS for the iPhone). Works
