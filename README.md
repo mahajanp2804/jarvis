@@ -324,29 +324,42 @@ The background service can take requests from an Apple Shortcut on your
 iPhone. It's off by default.
 
 1. `jarvis remote setup` makes a token (kept in the Keychain) and prints this
-   Mac's addresses and the Shortcut to build: dictate the request, then *Get
-   Contents of URL* (`POST http://<Mac>:8765/ask`, header `Authorization:
-   Bearer <token>`, JSON `{"text": ...}`), then *Speak Text* with the reply.
-2. Set `[remote] enabled = true` and run `jarvis service restart`.
-3. `jarvis remote test` sends "help" the way the phone would.
+   Mac's addresses and the Shortcut to build: dictate the request, *Get
+   Contents of URL* (`POST https://<Mac>:8765/ask`, header `Authorization:
+   Bearer <token>`, JSON `{"text": ...}`), then the Approve / Cancel steps
+   below, and *Speak Text* with the reply.
+2. For HTTPS (recommended): `jarvis remote cert` makes a certificate for this
+   Mac. AirDrop the `Jarvis.cer` it names to the iPhone, install it (Settings >
+   Profile Downloaded), and trust it (Settings > General > About > Certificate
+   Trust Settings), checking the fingerprint it printed. Set `[remote] https =
+   true`.
+3. Set `[remote] enabled = true` and run `jarvis service restart`.
+4. `jarvis remote test` sends "help" the way the phone would.
 
 Name the Shortcut "Jarvis" and "Hey Siri, Jarvis" runs it.
 
-What runs from the phone: read-only and low-risk requests ("what's on my
-calendar tomorrow?", "remind me to buy milk at 6 pm", "turn up the volume").
-**Anything that would ask for confirmation is refused**: quitting an app,
-sending a message, deleting. Jarvis answers "needs your OK at the Mac", since
-nobody is there to see a dialog, and the phone can never approve. Nothing is
-shown or spoken on the Mac.
+**Approving on the phone.** Read-only and low-risk requests just run ("what's
+on my calendar tomorrow?", "remind me to buy milk at 6 pm", "turn up the
+volume"). When a step needs your OK (sending a message, quitting an app,
+deleting), the reply is the question itself, worded exactly as the Mac would
+show it ("Send a message to Jane Doe (+1 555 0100): “I'll be late”"), with a
+one-time `approval` id. The Shortcut's *Choose from Menu* offers Approve or
+Cancel and posts `{"id": ..., "answer": "yes"}` to `/approve`. The step then
+runs, and the final reply comes back. An approval works once, only from the
+address that asked, and expires after two minutes (silence means no). With
+`[remote] approvals = false`, such steps are refused instead ("needs your OK
+at the Mac"). Nothing is shown or spoken on the Mac either way.
 
 Security: a 256-bit token compared in constant time; five wrong tokens lock
-an address out for ten minutes; one endpoint, 4 KB requests, one request at a
-time; the log records who and the status, never the words. The connection is
-plain HTTP, so on Wi-Fi the token crosses the network unencrypted. Use it on
-a network you trust, or install [Tailscale](https://tailscale.com) on both
-devices and set `[remote] host` to the Mac's 100.x address: the traffic is
-then encrypted and only your devices can reach it. `jarvis remote off`
-deletes the token.
+an address out for ten minutes; one endpoint (plus `/approve`), 4 KB
+requests, one request at a time; the log records who and the status, never
+the words or the question. With HTTPS (TLS 1.2+, P-256, a certificate only
+your iPhone trusts) the token and your requests are encrypted on the network.
+Without it they cross Wi-Fi in the clear, so then use a network you trust or
+[Tailscale](https://tailscale.com) (`[remote] host` = the Mac's 100.x
+address). A certificate names this Mac's addresses: on another network, run
+`jarvis remote cert --new` and trust it again. `jarvis remote off` deletes
+the token.
 
 ## Memory and workflows
 
@@ -575,7 +588,7 @@ The threats Jarvis is designed against, and where each is handled:
 | A tool touches files it shouldn't | Path sandbox: resolved symlinks, read/write roots, `~/Library` and hidden or key files blocked, nothing overwritten or permanently deleted (`tools/paths.py`) |
 | A command does damage | No shell; allowlisted programs with per-call risk; installs, pushes and destructive git always ask; `sudo`, `rm`, `curl`, shells refused (`tools/commands.py`) |
 | A "yes" is reused later | Approvals are never cached or stored; workflows replay through the full pipeline |
-| Someone else on the network sends Jarvis requests | Phone requests are off by default; when on, a 256-bit token (Keychain) is required, wrong tokens lock the address out, and every request runs unattended: anything that needs confirmation is refused, so the phone can't approve risky steps |
+| Someone else on the network sends Jarvis requests | Phone requests are off by default; when on, a 256-bit token (Keychain) is required, optionally over HTTPS with a certificate only your iPhone trusts, and wrong tokens lock the address out. Requests run unattended: a step that needs confirmation is asked on the phone with a one-time, two-minute approval bound to the asking address, or refused when `[remote] approvals = false` |
 | An online service is called that you didn't set up | n8n calls go only to the workflows listed in `[n8n] workflows`, at a loopback n8n unless `allow_remote`; the model never names a URL; each workflow has its own risk |
 | A message goes to the wrong person or says something you didn't write | Texts and emails always ask, showing the resolved name, number or address and the exact text; an unclear recipient gets "Which one?" first; no setting skips this |
 | Secrets leak to disk | Redacted logs and audit log (`0600`); memory refuses or omits secrets; secure delete on clear |
@@ -665,7 +678,7 @@ Key settings:
 | `[weather]` | `location` (empty: Jarvis asks), `units` (`celsius` or `fahrenheit`), `timeout_seconds` (10) |
 | `[timers]` | `path` (`timers.sqlite3` next to memory), `sound` (`Glass`, any name in `/System/Library/Sounds`) |
 | `[n8n]` | `url` (`http://127.0.0.1:5678`), `allow_remote` (false), `timeout_seconds` (30), `auth_header` (none), `workflows` (none: no `n8n.run` tool) |
-| `[remote]` | `enabled` (false), `host` (`0.0.0.0`, or one address such as Tailscale's), `port` (8765); the token is in the Keychain (`jarvis remote setup`) |
+| `[remote]` | `enabled` (false), `host` (`0.0.0.0`, or one address such as Tailscale's), `port` (8765), `approvals` (true: Approve / Cancel on the phone), `https` (false; certificate from `jarvis remote cert`); the token is in the Keychain (`jarvis remote setup`) |
 | `[voice]` | `speak_replies` (false), `voice` (empty: the system voice, or one for `language`), `rate`, `max_spoken_chars` (300); `push_to_talk` (false), `push_to_talk_hotkey` (`ctrl+option+cmd+k`), `stt_model_path`, `language` (`en`; another code or `auto` uses the multilingual model), `max_record_seconds` (15), `silence_seconds` (1.5), `spoken_follow_ups` (true), `stt_use_gpu` (false) |
 
 An existing `config.toml` that lists `enabled_tools` keeps its list: add
@@ -860,11 +873,12 @@ with no platform adapter, evidence that the core is portable).
 * Music plays your library only (AppleScript can't search the Apple Music
   catalogue), so "play some jazz" plays the first matching library song.
 * n8n and the iPhone endpoint weren't tried with a real n8n or iPhone: the
-  n8n tool and the endpoint run against local HTTP servers in the tests, and
-  phone requests go end to end through a running (headless) service. The
-  endpoint is plain HTTP (use Tailscale for encryption), handles one request
-  at a time, and can't approve anything, so a confirmation always means going
-  to the Mac.
+  n8n tool and the endpoint (HTTPS included, with a real certificate) run
+  against local HTTP clients and servers in the tests, and phone requests and
+  approvals go end to end through a running (headless) service. The Shortcut
+  steps are described, not tested on a phone. The endpoint handles one request
+  at a time, and a request that needs two approvals needs a Shortcut that
+  repeats the Approve / Cancel step.
 * Spoken follow-ups and other languages weren't tried with a live microphone:
   follow-ups are tested with a scripted recording worker, other-language
   planning with the real model (Spanish, French and Hindi eval cases), and
@@ -960,8 +974,6 @@ lists what each one added. Next, towards Siri-style features (re-run
 * **"Hey Jarvis"**, off by default until its battery cost is measured. The
   likely engine is openWakeWord, which only listens for the phrase and never
   transcribes other speech.
-* **Phone approvals**: confirming a refused step from the iPhone (today it has
-  to wait for the Mac), and HTTPS for the endpoint without Tailscale.
 
 * **Windows**, milestones W0–W6 in [`docs/WINDOWS.md`](docs/WINDOWS.md),
   starting with a `windows-latest` CI job for the core.
