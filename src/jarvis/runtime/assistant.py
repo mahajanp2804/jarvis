@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import logging
 import threading
+from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 
@@ -184,10 +185,12 @@ class Assistant:
         interactive: bool,
         source: str = "service",
         unattended: bool = False,
+        approve: Callable[[str], bool] | None = None,
     ) -> Future[Reply]:
         """Queue a request. ``interactive`` requests may ask follow-ups and show replies;
-        ``unattended`` ones (from the phone) refuse steps that need confirmation."""
-        future = self._executor.submit(self._run, text, interactive, source, unattended)
+        ``unattended`` ones (from the phone) refuse steps that need confirmation, or ask
+        ``approve`` (the phone) when given."""
+        future = self._executor.submit(self._run, text, interactive, source, unattended, approve)
         with self._lock:
             self._current = future
         return future
@@ -316,10 +319,17 @@ class Assistant:
         return checked or ""
 
     def _run(
-        self, text: str, interactive: bool, source: str = "service", unattended: bool = False
+        self,
+        text: str,
+        interactive: bool,
+        source: str = "service",
+        unattended: bool = False,
+        approve: Callable[[str], bool] | None = None,
     ) -> Reply:
         try:
-            reply = self._orchestrator.handle(text, source=source, unattended=unattended)
+            reply = self._orchestrator.handle(
+                text, source=source, unattended=unattended, approve=approve
+            )
             follow_ups = 0
             while (
                 interactive

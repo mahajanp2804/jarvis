@@ -131,22 +131,30 @@ class Orchestrator:
         self.on_progress: Callable[[str], None] | None = None
         self._history: deque[ChatMessage] = deque(maxlen=history_turns * 2)
         self._unattended = False  # set for the duration of one request
+        self._approve: Callable[[str], bool] | None = None
 
-    def handle(self, text: str, *, source: str = "cli", unattended: bool = False) -> Reply:
+    def handle(
+        self,
+        text: str,
+        *,
+        source: str = "cli",
+        unattended: bool = False,
+        approve: Callable[[str], bool] | None = None,
+    ) -> Reply:
         """Handle one natural-language request.
 
         ``source`` (cli, shell, service, voice, workflow, remote) is noted in the task
         history. ``unattended``: nobody is at the Mac, so steps that need confirmation
-        are refused rather than asked about.
+        are refused, or asked through ``approve`` (the phone) when given.
         """
-        self._unattended = unattended
+        self._unattended, self._approve = unattended, approve
         try:
             return self._handle(text, source)
         finally:
-            self._unattended = False
+            self._unattended, self._approve = False, None
 
     def _context(self, tainted: bool = False) -> ExecutionContext:
-        return ExecutionContext(tainted=tainted, unattended=self._unattended)
+        return ExecutionContext(tainted=tainted, unattended=self._unattended, approve=self._approve)
 
     def _handle(self, text: str, source: str) -> Reply:
         text = text.strip()

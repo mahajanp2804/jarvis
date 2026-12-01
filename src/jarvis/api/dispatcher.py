@@ -19,6 +19,7 @@ import logging
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from pydantic import ValidationError
@@ -50,6 +51,9 @@ class ExecutionContext:
     # Nobody is at the Mac to confirm (a request from the phone): steps that would
     # ask are refused instead, with no dialog.
     unattended: bool = False
+    # For unattended requests: asks the phone instead (the Shortcut's Approve/Cancel).
+    # None: steps that need confirmation are refused.
+    approve: Callable[[str], bool] | None = None
 
 
 @dataclass(frozen=True)
@@ -177,29 +181,30 @@ class Dispatcher:
                 message=f"[dry run] Would: {prepared.description}{note}",
             )
 
-        if needs_confirm and context.unattended:
-            trace["decision"] = "refused_unattended"
-            return ToolResult(
-                tool=call.tool,
-                status=ToolStatus.DENIED,
-                message=f"Not done: {prepared.description} needs your OK at the Mac.",
-                hint="Ask again at the Mac, where Jarvis can show the confirmation.",
-            )
-
         if needs_confirm:
             prompt = f"Jarvis wants to: {prepared.description}"
             if prepared.warning:
                 prompt += f"\n  Note: {prepared.warning}"
             if context.tainted and risk < RiskLevel.MEDIUM:
                 prompt += "\n  (Asked because this request read web, file or command content.)"
-            if not self.confirmer.confirm(prompt):
+            if context.unattended and context.approve is None:
+                trace["decision"] = "refused_unattended"
+                return ToolResult(
+                    tool=call.tool,
+                    status=ToolStatus.DENIED,
+                    message=f"Not done: {prepared.description} needs your OK at the Mac.",
+                    hint="Ask again at the Mac, where Jarvis can show the confirmation.",
+                )
+            ask = context.approve if context.unattended else self.confirmer.confirm
+            if ask is None or not ask(prompt):
                 trace["decision"] = "declined"
+                where = " on your phone" if context.unattended else ""
                 return ToolResult(
                     tool=call.tool,
                     status=ToolStatus.CANCELLED,
-                    message=f"Cancelled: {prepared.description} was not confirmed.",
+                    message=f"Cancelled: {prepared.description} was not confirmed{where}.",
                 )
-            trace["decision"] = "confirmed"
+            trace["decision"] = "confirmed on the phone" if context.unattended else "confirmed"
 
         return self._run_with_retries(spec, prepared)
 
