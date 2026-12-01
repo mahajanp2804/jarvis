@@ -42,6 +42,7 @@ from jarvis.runtime.control import ControlServer
 from jarvis.runtime.event_loop import EventLoop, SignalBridge
 from jarvis.runtime.hotkeys import Hotkey, HotkeyError, HotkeyListener
 from jarvis.runtime.remote import RemoteServer
+from jarvis.runtime.remote_tls import CertificateError, default_files, server_context
 from jarvis.timers.ringer import TimerRinger, ring_message
 from jarvis.timers.store import Timer
 from jarvis.ui.base import HeadlessUI, UserInterface
@@ -275,6 +276,14 @@ class Daemon:
             self.remote_state = "no token"
             log.error("Phone requests are on but no token is saved: run `jarvis remote setup`")
             return
+        tls = None
+        if settings.https:
+            try:
+                tls = server_context(default_files())
+            except CertificateError as exc:
+                self.remote_state = "no certificate (jarvis remote cert)"
+                log.error("Phone requests unavailable: %s", exc.message)
+                return
         try:
             self.remote = RemoteServer(
                 settings.host,
@@ -282,13 +291,16 @@ class Daemon:
                 self._remote_token,
                 self._remote_request,
                 approve=self._remote_answer if settings.approvals else None,
+                tls=tls,
             )
         except OSError as exc:
             self.remote_state = f"couldn't listen on {settings.host}:{settings.port}"
             log.error("Phone requests unavailable: %s", exc)
             return
         self.remote.start()
-        self.remote_state = "listening on {}:{}".format(*self.remote.address)
+        scheme = "https" if tls else "http"
+        host, port = self.remote.address
+        self.remote_state = f"listening on {scheme}://{host}:{port}"
 
     def _remote_request(self, text: str, client: str) -> tuple[int, dict[str, str]]:
         """A request from the phone (runs on an HTTP thread): unattended. With approvals

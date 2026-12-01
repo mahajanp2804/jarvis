@@ -68,3 +68,52 @@ def test_missing_or_broken_certificates_are_explained(tmp_path: Path) -> None:
         server_context(files)
     with pytest.raises(CertificateError, match="No addresses"):
         make_certificate(files, [])
+
+
+def test_cert_command_makes_once_and_explains(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from jarvis import remote_cli
+    from jarvis.config import JarvisConfig
+
+    files = CertificateFiles(tmp_path / "remote")
+    addresses = [("192.168.1.20", "home network")]
+    assert remote_cli.cert(JarvisConfig(), new=False, files=files, addresses=lambda: addresses) == 0
+    out = capsys.readouterr().out
+    first = fingerprint(files.der.read_bytes())
+    assert "Made a certificate for 127.0.0.1, 192.168.1.20" in out and first in out
+    assert "Certificate Trust Settings" in out and "[remote] https = true" in out
+    remote_cli.cert(JarvisConfig(), new=False, files=files, addresses=lambda: addresses)
+    assert fingerprint(files.der.read_bytes()) == first  # kept
+    remote_cli.cert(JarvisConfig(), new=True, files=files, addresses=lambda: addresses)
+    assert fingerprint(files.der.read_bytes()) != first  # replaced
+
+
+def test_self_test_over_https(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import socket
+
+    from jarvis import remote_cli
+    from jarvis.config import JarvisConfig
+    from tests.fakes import FakePlatform
+
+    files = CertificateFiles(tmp_path / "remote")
+    make_certificate(files, ["127.0.0.1"])
+    platform = FakePlatform()
+    platform.keychain.put("remote-token", "tok-https-1")
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = int(sock.getsockname()[1])
+    server = RemoteServer(
+        "127.0.0.1", port, lambda: "tok-https-1",
+        lambda text, client: (200, {"text": "Jarvis can help with: help"}),
+        tls=server_context(files),
+    )  # fmt: skip
+    server.start()
+    try:
+        config = JarvisConfig.model_validate(
+            {"remote": {"host": "127.0.0.1", "port": port, "https": True}}
+        )
+        assert remote_cli.self_test(config, platform, files=files) == 0
+        assert f"OK: https://127.0.0.1:{port}/ask answered." in capsys.readouterr().out
+    finally:
+        server.stop()

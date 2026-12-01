@@ -439,6 +439,9 @@ class RemoteConfig(_Section):
     # When a step needs your OK, ask on the phone (Approve / Cancel) instead of
     # refusing it. Answers expire after two minutes.
     approvals: bool = True
+    # Serve HTTPS with the certificate from `jarvis remote cert` (trusted once on the
+    # iPhone), so the token never crosses the network in the clear.
+    https: bool = False
 
     @field_validator("host")
     @classmethod
@@ -786,6 +789,8 @@ host = "0.0.0.0"
 port = 8765
 # Ask on the phone (Approve / Cancel) when a step needs your OK; false: refuse it.
 approvals = true
+# HTTPS with the certificate from `jarvis remote cert` (trust it once on the iPhone).
+https = false
 """
 
 

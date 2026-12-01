@@ -229,7 +229,7 @@ def test_phone_requests_are_approved_on_the_phone(short_dir: Path, tmp_path: Pat
         replies["again"] = phone(port, "/approve", {"id": approval, "answer": "yes"})
 
     platform, port = phone_daemon(short_dir, tmp_path, script, approvals=True)
-    assert replies["status"]["remote"] == f"listening on 127.0.0.1:{port}"
+    assert replies["status"]["remote"] == f"listening on http://127.0.0.1:{port}"
     assert replies["open"] == (200, {"text": "Opened Safari."})
     status, question = replies["question"]
     assert status == 200 and question["text"].startswith("Quit Notes")
@@ -256,6 +256,32 @@ def test_cancel_on_the_phone_and_approvals_off(short_dir: Path, tmp_path: Path) 
     status, refused = replies["refused"]
     assert status == 200 and "approval" not in refused
     assert "needs your OK at the Mac" in refused["text"] and platform.apps.quit_requests == []
+
+
+def test_https_needs_a_certificate(
+    short_dir: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import shutil
+
+    from jarvis.runtime.remote_tls import CertificateFiles, make_certificate
+
+    files = CertificateFiles(tmp_path / "remote")
+    monkeypatch.setattr("jarvis.runtime.lifecycle.default_files", lambda: files)
+    platform = FakePlatform()
+    platform.keychain.put("remote-token", "phone-token-1")
+    port = free_port()
+    settings = {"remote": {"enabled": True, "host": "127.0.0.1", "port": port, "https": True}}
+    states: list[str] = []
+
+    def script(paths: DaemonPaths) -> None:
+        states.append(send_request(paths.socket, {"cmd": "status"})["remote"])
+
+    run_daemon_in_main_thread(short_dir, tmp_path, FakeLLM(), script, settings, platform)
+    assert states == ["no certificate (jarvis remote cert)"]
+    if shutil.which("openssl"):
+        make_certificate(files, ["127.0.0.1"])
+        run_daemon_in_main_thread(short_dir, tmp_path, FakeLLM(), script, settings, platform)
+        assert states[-1] == f"listening on https://127.0.0.1:{port}"
 
 
 def test_phone_requests_need_a_token(short_dir: Path, tmp_path: Path) -> None:

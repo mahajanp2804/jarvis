@@ -258,6 +258,10 @@ def build_parser() -> argparse.ArgumentParser:
     remote_sub.add_parser("status", parents=[common], help="show whether phone requests work")
     remote_sub.add_parser("test", parents=[common], help="send a test request as the phone would")
     remote_sub.add_parser("off", parents=[common], help="delete the token")
+    remote_cert = remote_sub.add_parser(
+        "cert", parents=[common], help="make the HTTPS certificate and show how to trust it"
+    )
+    remote_cert.add_argument("--new", action="store_true", help="replace the certificate")
 
     workflow = sub.add_parser(
         "workflow", parents=[common], help="list, show, run or delete saved workflows"
@@ -651,6 +655,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             return remote_cli.setup(config, platform, new=args.new)
         if args.remote_command == "off":
             return remote_cli.off(platform)
+        if args.remote_command == "cert":
+            return remote_cli.cert(config, new=args.new)
         if args.remote_command == "test":
             return remote_cli.self_test(config, platform)
         return remote_cli.status(config, platform, service_cli.remote_state(config))

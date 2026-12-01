@@ -6,6 +6,7 @@ import ipaddress
 import json
 import re
 import secrets
+import ssl
 import subprocess
 import sys
 import urllib.error
@@ -16,6 +17,13 @@ from jarvis.config import JarvisConfig
 from jarvis.errors import JarvisError
 from jarvis.platforms.base import PlatformAdapter
 from jarvis.runtime.lifecycle import REMOTE_TOKEN
+from jarvis.runtime.remote_tls import (
+    CertificateError,
+    CertificateFiles,
+    default_files,
+    fingerprint,
+    make_certificate,
+)
 
 EXIT_OK, EXIT_ERROR = 0, 1
 IFCONFIG = "/sbin/ifconfig"
@@ -49,14 +57,15 @@ def _addresses_for(config: JarvisConfig, addresses: list[tuple[str, str]]) -> li
 
 def instructions(config: JarvisConfig, token: str, addresses: list[tuple[str, str]]) -> str:
     port = config.remote.port
-    urls = [f"http://{a}:{port}/ask" for a in _addresses_for(config, addresses)]
+    scheme = "https" if config.remote.https else "http"
+    urls = [f"{scheme}://{a}:{port}/ask" for a in _addresses_for(config, addresses)]
     kinds = {a: k for a, k in addresses}
     shown = (
         "\n".join(
             f"  {url}   ({kinds.get(url.split('//')[1].split(':')[0], 'configured')})"
             for url in urls
         )
-        or f"  http://<this Mac's address>:{port}/ask"
+        or f"  {scheme}://<this Mac's address>:{port}/ask"
     )
     if config.remote.approvals:
         approval_steps = '''
@@ -82,10 +91,13 @@ def instructions(config: JarvisConfig, token: str, addresses: list[tuple[str, st
             "(quitting an app, sending a message, deleting) is refused and left for you\n"
             "at the Mac."
         )
-    safety += (
-        "\nThe token crosses your Wi-Fi unencrypted, so use a network you trust, or\n"
-        "Tailscale (set [remote] host to its 100.x address)."
-    )
+    if config.remote.https:
+        safety += "\nThe connection is HTTPS with this Mac's certificate (`jarvis remote cert`)."
+    else:
+        safety += (
+            "\nThe token crosses your Wi-Fi unencrypted: use a network you trust, turn on\n"
+            "HTTPS (`jarvis remote cert`, then [remote] https = true), or use Tailscale."
+        )
     return f"""\
 Address (use the one your iPhone can reach):
 {shown}
@@ -131,6 +143,43 @@ def setup(
     return EXIT_OK
 
 
+def cert(
+    config: JarvisConfig,
+    *,
+    new: bool,
+    files: CertificateFiles | None = None,
+    addresses: Callable[[], list[tuple[str, str]]] = local_addresses,
+) -> int:
+    """Make (or show) the HTTPS certificate, and explain how the iPhone trusts it."""
+    files = files or default_files()
+    if files.exist() and not new:
+        print("Using the certificate already made (`jarvis remote cert --new` replaces it).\n")
+        printed = fingerprint(files.der.read_bytes()) if files.der.is_file() else "unknown"
+    else:
+        names = ["127.0.0.1", *_addresses_for(config, addresses())]
+        try:
+            printed = make_certificate(files, names)
+        except CertificateError as exc:
+            print(f"Error: {exc.message}", file=sys.stderr)
+            return EXIT_ERROR
+        print(f"Made a certificate for {', '.join(dict.fromkeys(names))}.\n")
+    print(f"""\
+File for the iPhone: {files.der}
+SHA-256 fingerprint: {printed}
+
+On your iPhone:
+  1. AirDrop the file to it (Finder: `open -R "{files.der}"`), and tap Allow.
+  2. Settings > Profile Downloaded > Install (your passcode), then Install again.
+  3. Settings > General > About > Certificate Trust Settings: turn on
+     "Jarvis on this Mac". Check that the fingerprint matches the one above.
+  4. In the Shortcut, change http:// to https:// in both addresses.
+Then set [remote] https = true and run `jarvis service restart`.
+
+If this Mac's address changes (another Wi-Fi network), make a new certificate
+with `jarvis remote cert --new` and trust it again.""")
+    return EXIT_OK
+
+
 def off(platform: PlatformAdapter) -> int:
     try:
         removed = platform.secrets().delete(REMOTE_TOKEN)
@@ -165,6 +214,7 @@ def self_test(
     config: JarvisConfig,
     platform: PlatformAdapter,
     open_url: Callable[..., object] = urllib.request.urlopen,
+    files: CertificateFiles | None = None,
 ) -> int:
     """Send "help" to the running service's endpoint, as the phone would."""
     token = platform.secrets().get(REMOTE_TOKEN)
@@ -173,14 +223,18 @@ def self_test(
         return EXIT_ERROR
     host = config.remote.host
     target = "127.0.0.1" if host in ("0.0.0.0", "::") else host  # noqa: S104 - comparing
-    url = f"http://{target}:{config.remote.port}/ask"
-    request = urllib.request.Request(
+    scheme = "https" if config.remote.https else "http"
+    url = f"{scheme}://{target}:{config.remote.port}/ask"
+    context = None
+    if config.remote.https:  # trust exactly this Mac's certificate
+        context = ssl.create_default_context(cafile=str((files or default_files()).cert))
+    request = urllib.request.Request(  # noqa: S310 - http(s) to this Mac's own endpoint
         url,
         data=json.dumps({"text": "help"}).encode("utf-8"),
         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
     )
     try:
-        with open_url(request, timeout=30) as response:  # type: ignore[attr-defined]
+        with open_url(request, timeout=30, context=context) as response:  # type: ignore[attr-defined]
             reply = json.load(response)["text"]
     except urllib.error.HTTPError as exc:
         print(f"The endpoint answered {exc.code}.", file=sys.stderr)
