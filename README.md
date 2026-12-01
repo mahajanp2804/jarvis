@@ -330,11 +330,12 @@ iPhone. It's off by default.
    Contents of URL* (`POST https://<Mac>:8765/ask`, header `Authorization:
    Bearer <token>`, JSON `{"text": ...}`), then the Approve / Cancel steps
    below, and *Speak Text* with the reply.
-2. For HTTPS (recommended): `jarvis remote cert` makes a certificate for this
-   Mac. AirDrop the `Jarvis.cer` it names to the iPhone, install it (Settings >
-   Profile Downloaded), and trust it (Settings > General > About > Certificate
-   Trust Settings), checking the fingerprint it printed. Set `[remote] https =
-   true`.
+2. For HTTPS (recommended): `jarvis remote cert` makes a small "Jarvis on this
+   Mac" certificate authority and a server certificate signed by it. AirDrop
+   the `Jarvis.cer` it names (the authority) to the iPhone, install it
+   (Settings > Profile Downloaded), and trust it (Settings > General > About >
+   Certificate Trust Settings), checking the fingerprint it printed. Set
+   `[remote] https = true`.
 3. Set `[remote] enabled = true` and run `jarvis service restart`.
 4. `jarvis remote test` sends "help" the way the phone would.
 
@@ -355,12 +356,14 @@ at the Mac"). Nothing is shown or spoken on the Mac either way.
 Security: a 256-bit token compared in constant time; five wrong tokens lock
 an address out for ten minutes; one endpoint (plus `/approve`), 4 KB
 requests, one request at a time; the log records who and the status, never
-the words or the question. With HTTPS (TLS 1.2+, P-256, a certificate only
-your iPhone trusts) the token and your requests are encrypted on the network.
-Without it they cross Wi-Fi in the clear, so then use a network you trust or
-[Tailscale](https://tailscale.com) (`[remote] host` = the Mac's 100.x
-address). A certificate names this Mac's addresses: on another network, run
-`jarvis remote cert --new` and trust it again. `jarvis remote off` deletes
+the words or the question. With HTTPS (TLS 1.2+, RSA-2048 and SHA-256, signed
+by an authority only your iPhone trusts) the token and your requests are
+encrypted on the network. Without it they cross Wi-Fi in the clear, so then use
+a network you trust or [Tailscale](https://tailscale.com) (`[remote] host` =
+the Mac's 100.x address). The server certificate names this Mac's addresses:
+on another network, run `jarvis remote cert` again. It signs a new one with the
+same authority, so the phone needs nothing new (`--new` replaces the
+authority, which the phone must then trust again). `jarvis remote off` deletes
 the token.
 
 ## Memory and workflows
