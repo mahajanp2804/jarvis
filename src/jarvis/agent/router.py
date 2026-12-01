@@ -31,6 +31,17 @@ _APP_SUFFIX = re.compile(r"\s+(?:app|application)$", re.IGNORECASE)
 _LEADING_THE = re.compile(r"^the\s+", re.IGNORECASE)
 
 _OPEN = re.compile(r"^(?:open|launch)\s+(?P<name>.+)$", re.IGNORECASE)
+# "open github.com", "go to https://example.com/docs", "open youtube.com in safari"
+_OPEN_URL = re.compile(
+    r"^(?:open|go\s+to|visit|browse\s+to)\s+(?P<url>(?:https?://)?(?:[a-z0-9-]+\.)+[a-z]{2,}"
+    r"(?:[/:?#]\S*)?)(?:\s+in\s+(?P<app>[\w .-]+))?$",
+    re.IGNORECASE,
+)
+_FILE_ENDINGS = re.compile(
+    r"\.(?:pdf|txt|md|rtf|docx?|xlsx?|pptx?|csv|json|ya?ml|py|js|ts|png|jpe?g|gif|heic|zip"
+    r"|app|pages|numbers|key|html?|log|sh)$",
+    re.IGNORECASE,
+)
 _QUIT = re.compile(r"^(?:quit|close|exit)\s+(?P<name>.+)$", re.IGNORECASE)
 _LIST = re.compile(
     r"^(?:list|show|what are)(?:\s+(?:my|the|all|installed))*\s+"
@@ -379,6 +390,15 @@ def route(text: str) -> ToolCall | None:
 
     if everyday := _route_everyday(command):
         return everyday
+
+    if (match := _OPEN_URL.match(command)) and (
+        "://" in match.group("url") or not _FILE_ENDINGS.search(match.group("url"))
+    ):  # a website, in the user's own browser
+        app = (match.group("app") or "").strip()
+        return ToolCall(
+            tool="apps.open_url",
+            arguments={"url": match.group("url"), **({"app": app} if app else {})},
+        )
 
     if match := _OPEN.match(command):
         name = _clean_app_name(match.group("name"))

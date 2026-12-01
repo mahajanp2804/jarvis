@@ -29,6 +29,13 @@ from jarvis.api.schemas import ToolCall
         ("what are the apps i have", "apps.list", {}),
         ("list apps matching studio", "apps.list", {"query": "studio"}),
         ("find app code", "apps.list", {"query": "code"}),
+        ("open github.com", "apps.open_url", {"url": "github.com"}),
+        (
+            "go to https://example.com/docs?a=1",
+            "apps.open_url",
+            {"url": "https://example.com/docs?a=1"},
+        ),
+        ("open youtube.com in safari", "apps.open_url", {"url": "youtube.com", "app": "safari"}),
         ("search for an application named xcode", "apps.list", {"query": "xcode"}),
     ],
 )
@@ -131,8 +138,6 @@ def test_everyday_commands_never_guess(text: str) -> None:
         # targets that are not applications go to the planner, not the app tool
         "open my Stock Price Predictor project and run it",
         "open ~/Downloads",
-        "open https://example.com",
-        "open github.com",
         "open the downloads folder",
         "close this window",
         "open resume.pdf file",
