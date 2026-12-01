@@ -184,7 +184,7 @@ That keeps your data. To remove everything, also delete:
 
 | Group | Tools | Default risk | Notes |
 |---|---|---|---|
-| `apps.*` | `list`, `open`, `quit` | read-only / low / medium | Only discovered `.app` bundles; graceful quit |
+| `apps.*` | `list`, `open`, `quit`, `open_url` | read-only / low / medium | Only discovered `.app` bundles; graceful quit. `open_url` opens a website in **your own** browser (signed in) |
 | `files.*` | `search`, `list`, `read`, `create`, `rename`, `move`, `organize`, `trash`, `open` | read-only → high | Sandboxed paths; never overwrites; no permanent delete (`trash` is recoverable and always asks) |
 | `projects.*` | `find`, `inspect` | read-only | Finds code projects; works out run/test/setup commands (venv, npm scripts, Makefile, README) |
 | `terminal.*` | `run`, `list`, `output`, `stop`, `open` | per command | Allowlisted commands, no shell; servers run in the background and are stopped when Jarvis exits |
@@ -204,10 +204,17 @@ That keeps your data. To remove everything, also delete:
 | `n8n.*` | `run` | per workflow (low / medium / high) | Only the workflows listed in `[n8n] workflows`, at a loopback n8n by default; the answer is outside content. No tool unless workflows are set up |
 | `shortcuts.*` | `list`, `run` | read-only / medium | Your Apple Shortcuts. Running asks first (Jarvis can't see what a shortcut does) unless listed in `[shortcuts] trusted`; output is outside content |
 
-### Signing in for the browser
+### Your browser and Jarvis's browser
 
-Jarvis's browser opens signed out at first: it uses its own Chrome profile,
-not yours. It can't use your personal profile, because since version 136
+**Opening a website** ("open youtube", "open github.com in Safari") uses
+**your own** browser, the one on your Mac with your profile and sign-ins,
+just as if you'd typed the address yourself. Jarvis only uses its own browser
+when it has to read or act on a page itself ("search the web for…", "what
+does this page say", "click…").
+
+**Signing in for Jarvis's browser.** That browser is the same Chrome app,
+from `/Applications`, but with its own profile, so it opens signed out at
+first. It can't use your personal profile, because since version 136
 Chrome refuses to let any automation tool control its default profile, and
 macOS keeps other apps out of Chrome's data folder. Sign-ins made in Jarvis's
 profile do stay, so sign in once:
