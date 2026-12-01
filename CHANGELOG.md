@@ -4,6 +4,21 @@ Versions follow the development phases: `0.<phase>.<fix>` until 1.0. Dates are
 when each phase was finished. Earlier phases had no version bump; their
 entries are reconstructed from the commit history.
 
+## 0.12.2: Sign in once for Jarvis's browser (2026-12-02)
+
+- `jarvis browser login [SITE]` opens Jarvis's own browser profile in a plain
+  Chrome window, separate from yours and with no automation attached, at
+  Google's sign-in page or the site given. Sign in, close it, and Jarvis's
+  browser stays signed in.
+  - Jarvis can't use your personal Chrome profile: Chrome 136+ refuses
+    automation of its default profile, and macOS keeps other apps out of
+    Chrome's data.
+  - Google refuses to sign in while a browser is automated, which is why the
+    window has no automation.
+  - It refuses while Jarvis's browser has the profile open, and accepts only
+    http(s) sites.
+- Pages with a password field now point to that command.
+
 ## 0.12.1: Phone HTTPS certificates that every TLS stack accepts (2026-12-01)
 
 - 0.12.0's certificate was both its own authority and the server certificate.
