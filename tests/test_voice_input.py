@@ -371,7 +371,7 @@ STT_MODEL = JarvisConfig().voice.resolved_stt_model_path()
 @pytest.mark.skipif(not Path("/usr/bin/afconvert").exists(), reason="needs macOS afconvert")
 def test_real_model_transcribes_synthesized_speech(tmp_path: Path) -> None:
     sentences = {
-        "open my Stock Price Predictor project and run it": "stock price predictor",
+        "open my Recipe Book Planner project and run it": "recipe book planner",
         "remember that my editor is Visual Studio Code": "visual studio code",
     }
     voice = VoiceInput(VoiceSettings(STT_MODEL))

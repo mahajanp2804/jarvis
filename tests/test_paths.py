@@ -20,20 +20,20 @@ def policy(home: Path) -> PathPolicy:
 
 
 def test_name_tokens() -> None:
-    assert name_tokens("StockPrice-predictor_v2") == ["stock", "price", "predictor", "v2"]
+    assert name_tokens("RecipeBook-planner_v2") == ["recipe", "book", "planner", "v2"]
     assert name_tokens("HTMLParser.py") == ["html", "parser", "py"]
 
 
 @pytest.mark.parametrize(
     ("query", "name", "score"),
     [
-        ("stock price predictor", "Stock Price Predictor", 3),
-        ("stock price predictor", "stock-price-predictor", 3),
-        ("stock price predictor", "StockPricePredictor", 3),
-        ("stock predictor", "StockPricePredictor", 2),
-        ("pric", "StockPricePredictor", 2),
-        ("ockpri", "StockPricePredictor", 1),
-        ("weather", "StockPricePredictor", 0),
+        ("recipe book planner", "Recipe Book Planner", 3),
+        ("recipe book planner", "recipe-book-planner", 3),
+        ("recipe book planner", "RecipeBookPlanner", 3),
+        ("recipe planner", "RecipeBookPlanner", 2),
+        ("boo", "RecipeBookPlanner", 2),
+        ("cipebo", "RecipeBookPlanner", 1),
+        ("weather", "RecipeBookPlanner", 0),
     ],
 )
 def test_match_score(query: str, name: str, score: int) -> None:

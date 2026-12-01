@@ -95,7 +95,7 @@ def test_ai_clarification_exit_code(
     platform: FakePlatform, llm: FakeLLM, capsys: pytest.CaptureFixture[str]
 ) -> None:
     llm.replies.append(plan_json("clarify", "Which project should I open?"))
-    code = cli.main(["run", "open my Stock Price Predictor project and run it"])
+    code = cli.main(["run", "open my Recipe Book Planner project and run it"])
     assert code == cli.EXIT_NOT_DONE
     assert "Which project" in capsys.readouterr().out
 

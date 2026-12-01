@@ -20,9 +20,9 @@ def run(runtime: Runtime, tool: str, **arguments: Any) -> ToolResult:
 
 @pytest.fixture
 def tree(home: Path) -> Path:
-    project = home / "Desktop" / "Code" / "stock-price-predictor"
+    project = home / "Desktop" / "Code" / "recipe-book-planner"
     project.mkdir(parents=True)
-    (project / "README.md").write_text("# Stock price predictor\n")
+    (project / "README.md").write_text("# Recipe book planner\n")
     (home / "Desktop" / "Code" / "weather-app").mkdir()
     (home / "Downloads" / "photo.JPG").write_bytes(b"\xff\xd8jpeg")
     (home / "Downloads" / "report.pdf").write_bytes(b"%PDF-1.4")
@@ -35,9 +35,9 @@ def tree(home: Path) -> Path:
 
 def test_search_scans_and_ranks(make_runtime: MakeRuntime, tree: Path) -> None:
     runtime, _ = make_runtime()
-    result = run(runtime, "files.search", query="stock price predictor", kind="folder")
+    result = run(runtime, "files.search", query="recipe book planner", kind="folder")
     assert result.status is ToolStatus.SUCCESS
-    assert result.data["results"][0]["path"] == "~/Desktop/Code/stock-price-predictor"
+    assert result.data["results"][0]["path"] == "~/Desktop/Code/recipe-book-planner"
     assert result.data["source"] == "folder scan"
     assert not result.untrusted  # names only
 
@@ -186,9 +186,9 @@ def test_organize_nothing_to_do_is_a_noop(make_runtime: MakeRuntime, tree: Path)
 
 def test_open_with_app(make_runtime: MakeRuntime, tree: Path, fake_platform: FakePlatform) -> None:
     runtime, _ = make_runtime()
-    project = "~/Desktop/Code/stock-price-predictor"
+    project = "~/Desktop/Code/recipe-book-planner"
     result = run(runtime, "files.open", path=project, app="vscode")
     assert result.status is ToolStatus.SUCCESS
     assert fake_platform.opened == [
-        (tree / "Desktop" / "Code" / "stock-price-predictor", "Visual Studio Code")
+        (tree / "Desktop" / "Code" / "recipe-book-planner", "Visual Studio Code")
     ]

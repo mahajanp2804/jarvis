@@ -20,7 +20,7 @@ MakeRuntime = Callable[..., tuple[Runtime, ScriptedConfirmer]]
 
 @pytest.fixture
 def project(home: Path) -> Path:
-    path = home / "Desktop" / "Code" / "stock-price-predictor"
+    path = home / "Desktop" / "Code" / "recipe-book-planner"
     path.mkdir(parents=True)
     (path / "requirements.txt").write_text("pytest\n")
     (path / "app.py").write_text(
@@ -43,13 +43,13 @@ def observations(llm: FakeLLM, call: int) -> str:
 def test_find_inspect_run_project_end_to_end(
     make_runtime: MakeRuntime, fake_llm: FakeLLM, fake_bin: Path, project: Path
 ) -> None:
-    folder = "~/Desktop/Code/stock-price-predictor"
+    folder = "~/Desktop/Code/recipe-book-planner"
     fake_llm.replies.extend(
         [
             plan_json(
                 "execute",
                 "Finding it.",
-                ("projects.find", {"name": "stock price predictor"}),
+                ("projects.find", {"name": "recipe book planner"}),
                 finish=False,
             ),
             plan_json(
@@ -69,7 +69,7 @@ def test_find_inspect_run_project_end_to_end(
         confirm=True, terminal={"search_path": [str(fake_bin)], "startup_seconds": 5}
     )
     try:
-        reply = runtime.orchestrator.handle("open my Stock Price Predictor project and run it")
+        reply = runtime.orchestrator.handle("open my Recipe Book Planner project and run it")
         assert reply.rounds == 3 and reply.ok
         assert [s.call.tool for s in reply.steps] == [
             "projects.find",
@@ -77,7 +77,7 @@ def test_find_inspect_run_project_end_to_end(
             "terminal.run",
         ]
         # Round 2 saw what round 1 found; round 3 saw the suggested command.
-        assert "Found project ~/Desktop/Code/stock-price-predictor" in observations(fake_llm, 1)
+        assert "Found project ~/Desktop/Code/recipe-book-planner" in observations(fake_llm, 1)
         assert "Suggested run command(s): python3 app.py" in observations(fake_llm, 2)
         assert "is running at http://127.0.0.1:8777" in reply.text
         assert reply.text.startswith("✓ Found project")  # earlier steps summarised

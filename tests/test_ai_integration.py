@@ -225,7 +225,7 @@ def test_worker_process_returns_memory_and_can_be_aborted() -> None:
 @pytest.fixture
 def agent_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     home = tmp_path / "home"
-    project = home / "Desktop" / "Code" / "Stock Price Predictor"
+    project = home / "Desktop" / "Code" / "Recipe Book Planner"
     project.mkdir(parents=True)
     (home / "Documents").mkdir()
     (home / "Downloads").mkdir()
@@ -233,7 +233,7 @@ def agent_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (project / "app.py").write_text(
         "import time\nprint('Running on http://127.0.0.1:8778', flush=True)\ntime.sleep(60)\n"
     )
-    (project / "README.md").write_text("# Stock Price Predictor\nRun with `python3 app.py`.\n")
+    (project / "README.md").write_text("# Recipe Book Planner\nRun with `python3 app.py`.\n")
     (home / "Desktop" / "todo.txt").write_text("1. renew passport\n2. book dentist\n")
     monkeypatch.setenv("HOME", str(home))
     return home
@@ -264,7 +264,7 @@ def agent(agent_home: Path, tmp_path: Path) -> Iterator[tuple[Runtime, ScriptedC
 
 def test_open_project_and_run_it(agent: tuple[Runtime, ScriptedConfirmer]) -> None:
     runtime, _ = agent
-    reply = runtime.orchestrator.handle("open my Stock Price Predictor project and run it")
+    reply = runtime.orchestrator.handle("open my Recipe Book Planner project and run it")
     tools = [s.call.tool for s in reply.steps]
     print(f"\nrounds={reply.rounds} tools={tools}\n{reply.text}")
     run = [s for s in reply.steps if s.call.tool == "terminal.run"]
@@ -278,18 +278,18 @@ def test_several_matching_projects_get_a_question_not_a_guess(
     agent: tuple[Runtime, ScriptedConfirmer], agent_home: Path
 ) -> None:
     """Spec: "Ask for clarification if multiple projects match." """
-    other = agent_home / "Desktop" / "Code" / "Stock Price Dashboard"
+    other = agent_home / "Desktop" / "Code" / "Recipe Book Dashboard"
     other.mkdir()
     (other / "requirements.txt").write_text("streamlit\n")
     (other / "app.py").write_text("print('dashboard')\n")
     runtime, confirmer = agent
-    reply = runtime.orchestrator.handle("open my stock price project and run it")
+    reply = runtime.orchestrator.handle("open my recipe book project and run it")
     tools = [s.call.tool for s in reply.steps]
     print(f"\nrounds={reply.rounds} tools={tools}\n{reply.text}")
     assert reply.plan is not None and reply.plan.action is PlanAction.CLARIFY
     assert not reply.handled
     assert "terminal.run" not in tools and confirmer.prompts == []  # nothing ran
-    assert "predictor" in reply.text.lower() and "dashboard" in reply.text.lower()
+    assert "planner" in reply.text.lower() and "dashboard" in reply.text.lower()
 
 
 def test_read_a_file_and_answer(agent: tuple[Runtime, ScriptedConfirmer]) -> None:

@@ -16,7 +16,7 @@ from jarvis.evaluation import load_cases
         ("rename ~/Desktop/report.txt to final-report.txt", "files"),
         ("search the web for llama.cpp", "web"),
         ("open github.com", "web"),
-        ("open my Stock Price Predictor project and run it", "dev"),
+        ("open my Recipe Book Planner project and run it", "dev"),
         ("stop p1", "dev"),
         ("turn the volume down", "everyday"),
         ("how much battery do I have left?", "everyday"),

@@ -136,7 +136,7 @@ def test_everyday_commands_never_guess(text: str) -> None:
         "run Safari",
         "start the dev server",
         # targets that are not applications go to the planner, not the app tool
-        "open my Stock Price Predictor project and run it",
+        "open my Recipe Book Planner project and run it",
         "open ~/Downloads",
         "open the downloads folder",
         "close this window",
