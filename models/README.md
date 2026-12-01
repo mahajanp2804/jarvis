@@ -35,7 +35,7 @@ Manual alternative: download the file in a browser from the repository page,
 place it in `~/Library/Application Support/Jarvis/models/`, then run
 `jarvis model check --verify`.
 
-### Measured on a MacBook Air M4 (16 GB), context 4096, Metal
+### Measured on an Apple Silicon Mac, context 4096, Metal
 
 | | Value |
 |---|---|
@@ -56,7 +56,7 @@ idle-cost and battery trade-offs.
 | Source | [`ggerganov/whisper.cpp`](https://huggingface.co/ggerganov/whisper.cpp), pinned to revision `5359861c` |
 | SHA-256 | `4baf70dd0d7c4247ba2b81fafd9c01005ac77c2f9ef064e00dcf195d0e2fdd2f` |
 | Licence | MIT |
-| Why | Small (60 MB), English, accurate on short commands: 6/6 synthesized test commands transcribed exactly, ~0.2 s each on an M4 CPU |
+| Why | Small (60 MB), English, accurate on short commands: 6/6 synthesized test commands transcribed exactly, ~0.2 s each on an Apple Silicon CPU |
 
 ```bash
 jarvis voice download          # asks first; verifies SHA-256
@@ -85,7 +85,7 @@ If a model's built-in chat template doesn't work with llama-cpp-python, set
 ## Installing llama-cpp-python
 
 `scripts/setup_macos.sh` installs it. PyPI ships it as source only, so pip
-compiles llama.cpp locally (1–4 minutes on an M4). You need Xcode Command Line
+compiles llama.cpp locally (1–4 minutes on Apple Silicon). You need Xcode Command Line
 Tools (`xcode-select --install`) and an **arm64** Python (an x86_64/Rosetta
 Python builds without Metal). To install it by hand:
 

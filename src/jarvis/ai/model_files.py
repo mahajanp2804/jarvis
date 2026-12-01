@@ -52,7 +52,7 @@ def check_model_file(
     """Validate that ``path`` looks like a usable GGUF model.
 
     Checks existence, the GGUF magic number and, for registry models, the exact
-    size. ``verify_hash`` also computes the SHA-256 (about 2 s per GB on an M4).
+    size. ``verify_hash`` also computes the SHA-256 (about 2 s per GB on Apple Silicon).
     """
     if not path.is_file():
         raise ModelFileError(f"Model file not found: {path}", hint=missing_model_hint(path))

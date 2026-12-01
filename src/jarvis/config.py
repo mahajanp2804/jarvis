@@ -173,7 +173,7 @@ class AIConfig(_Section):
     max_plan_tokens: int = Field(default=384, ge=64, le=4096)
     max_steps: int = Field(default=5, ge=1, le=10)
     # Keep the model loaded this long after the last request, then free its
-    # memory. 0 = unload immediately after every request. Measured on an M4:
+    # memory. 0 = unload immediately after every request. Measured on Apple Silicon:
     # staying loaded costs ~0.7 GB (plus reclaimable file cache) but ~0% CPU;
     # reloading adds ~3 s to the next request. See README "Performance".
     idle_unload_seconds: float = Field(default=300.0, ge=0, le=86400)
@@ -188,7 +188,7 @@ class AIConfig(_Section):
     # keywords; see jarvis/agent/tool_groups.py). Measure with `jarvis eval`.
     tool_profiles: bool = False
     # Save llama.cpp's state for the system prompt to disk, so the first request
-    # after a model load doesn't re-read it. Measured on an M4: 7.7 s -> 2.4 s
+    # after a model load doesn't re-read it. Measured on Apple Silicon: 7.7 s -> 2.4 s
     # for that request (5.3 s of prompt reading skipped); ~250 MB of disk per
     # saved prompt, no extra memory. See README "Prompt cache on disk".
     prompt_cache: bool = True
@@ -517,7 +517,7 @@ class VoiceConfig(_Section):
     # When a spoken request gets a question back, listen for the answer without
     # the shortcut (after the question has been said). Off: answers are typed.
     spoken_follow_ups: bool = True
-    # Transcribe on the GPU (Metal): 0.08 s instead of 0.2 s per command on an M4,
+    # Transcribe on the GPU (Metal): 0.08 s instead of 0.2 s per command on Apple Silicon,
     # but the first use after macOS resets its shader cache takes ~7 s.
     stt_use_gpu: bool = False
 
@@ -644,7 +644,7 @@ include_app_names = true
 # Show the model only the tools a request needs (apps, files, web or dev profile).
 tool_profiles = false
 # Save the system prompt's llama.cpp state to disk (~250 MB) so the first request
-# after a model load skips re-reading it (~5 s faster on an M4).
+# after a model load skips re-reading it (~5 s faster on Apple Silicon).
 prompt_cache = true
 # Room for the five prompts of tool_profiles (~900 MB); one prompt otherwise.
 prompt_cache_max_mb = 1024

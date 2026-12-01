@@ -1,7 +1,7 @@
 """On-disk cache of llama.cpp's state for the system prompt.
 
 A model load starts with an empty KV cache, so the first request after every
-load re-reads the whole system prompt (~1,750 tokens, ~5.5 s on an M4). That
+load re-reads the whole system prompt (~1,750 tokens, ~5.5 s on Apple Silicon). That
 prompt only changes when the tools, the installed-app list or the settings do,
 so its state is saved once and restored after later loads (~0.06 s).
 

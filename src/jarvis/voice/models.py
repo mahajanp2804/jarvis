@@ -4,7 +4,7 @@ English: Whisper base.en, 5-bit quantised (60 MB). Other languages (``[voice]
 language`` set to a code such as "hi" or "fr", or "auto"): the multilingual
 Whisper base of the same size and revision, chosen automatically.
 
-base.en, measured on an M4 with synthesized commands: every test sentence
+base.en, measured on Apple Silicon with synthesized commands: every test sentence
 transcribed exactly, in ~0.2 s per sentence on the CPU (0.08 s with ``[voice]
 stt_use_gpu``, whose first use after a macOS shader-cache reset compiles Metal
 shaders for ~7 s); loading takes ~0.07 s. Other whisper.cpp ``ggml-*.bin`` models work via

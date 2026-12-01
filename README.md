@@ -730,7 +730,7 @@ the agent in `~/Library/LaunchAgents/local.jarvis.assistant.plist`.
 
 ## Performance and trade-offs
 
-Measured on a MacBook Air M4 (16 GB), macOS 27, Qwen3-4B-Instruct-2507 Q4_K_M,
+Measured on an Apple Silicon Mac, macOS 27, Qwen3-4B-Instruct-2507 Q4_K_M,
 context 4096, Metal, model in the worker process. Reproduce with
 `jarvis service measure` and `jarvis benchmark`.
 

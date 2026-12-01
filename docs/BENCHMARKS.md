@@ -4,7 +4,7 @@ Every number here was measured on one machine and can be reproduced with the
 commands shown. Absolute times will differ on other Macs; the comparisons
 (loaded vs unloaded, CPU vs GPU, cached vs not) should hold.
 
-**Machine:** MacBook Air M4, 16 GB, macOS 27.0.1, on mains power.
+**Machine:** an Apple Silicon Mac, macOS 27.0.1, on mains power.
 **Software:** Jarvis 0.6.0, Python 3.14.3 (Homebrew, arm64), llama-cpp-python
 0.3.36 (Metal), Qwen3-4B-Instruct-2507 Q4_K_M, context 4096; pywhispercpp 1.5.1
 with Whisper base.en q5_1. Exact package versions: `constraints-macos.txt`.
@@ -140,7 +140,7 @@ context window instead (below).
 With 43 tools and the installed-app list the system prompt is 2,353 tokens.
 At 4,096 tokens that left about 1,300 for the conversation and tool results,
 so one long result no longer fitted in full. `jarvis benchmark` on the same
-Mac (M4, 16 GB), 4,096 vs 8,192:
+Mac, 4,096 vs 8,192:
 
 | | 4,096 | 8,192 |
 |---|---|---|
