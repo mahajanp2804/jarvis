@@ -37,8 +37,8 @@ BTM_DUMP = """ #1:
                  Type: legacy agent (0x10008)
           Disposition: [{flags}] (0x9)
            Identifier: 8.local.jarvis.assistant
-                  URL: /Users/501/Library/LaunchAgents/local.jarvis.assistant.plist
-      Executable Path: /Users/501/Desktop/Projects/jarvis/.venv/bin/python
+                  URL: /Users/me/Library/LaunchAgents/local.jarvis.assistant.plist
+      Executable Path: /Users/me/code/jarvis/.venv/bin/python
  #3:
           Disposition: [disabled, disallowed, notified] (0x8)
            Identifier: 8.local.jarvis.assistant.other
