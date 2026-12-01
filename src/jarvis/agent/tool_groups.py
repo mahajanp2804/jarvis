@@ -40,7 +40,7 @@ _KEYWORDS: dict[str, re.Pattern[str]] = {
         ),
         "memory": r"\b(?:remember|forget|memory|preferences?|earlier|history)\b",
         # Words that suggest the web but also appear in project and folder names
-        # ("Stock Price Predictor", "~/Code/web"): ignored when the request is
+        # ("Recipe Book Planner", "~/Code/web"): ignored when the request is
         # about a project or the terminal.
         "browser_weak": r"\b(?:web|site|search|look up|news|price|page|recipe)\b",
         "screen": r"\b(?:screen|screenshot)\b",

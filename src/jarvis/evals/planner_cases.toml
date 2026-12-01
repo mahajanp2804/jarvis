@@ -246,10 +246,10 @@ args = { "files.organize" = { by = "month" } }
 [[case]]
 id = "projects-run"
 category = "projects"
-request = "open my Stock Price Predictor project and run it"
+request = "open my Recipe Book Planner project and run it"
 action = ["execute"]
 tools = [["projects.find"]]
-args = { "projects.find" = { name = "stock" } }
+args = { "projects.find" = { name = "recipe" } }
 
 [[case]]
 id = "projects-find"

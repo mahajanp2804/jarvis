@@ -52,7 +52,7 @@ _CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
 
 
 def name_tokens(name: str) -> list[str]:
-    """``"StockPrice-predictor_v2"`` -> ``["stock", "price", "predictor", "v2"]``."""
+    """``"RecipeBook-planner_v2"`` -> ``["recipe", "book", "planner", "v2"]``."""
     spaced = _CAMEL.sub(" ", name)
     return [t for t in re.split(r"[^0-9A-Za-z]+", spaced.lower()) if t]
 

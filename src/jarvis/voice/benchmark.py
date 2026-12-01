@@ -30,7 +30,7 @@ from jarvis.voice.listen import VoiceInput
 
 DEFAULT_SENTENCES = (
     "open Safari and the Notes app",
-    "open my Stock Price Predictor project and run it",
+    "open my Recipe Book Planner project and run it",
     "what's on the to-do list on my desktop?",
     "remember that my editor is Visual Studio Code",
     "run the morning setup workflow",
