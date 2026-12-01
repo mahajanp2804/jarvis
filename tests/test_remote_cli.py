@@ -46,7 +46,8 @@ def test_setup_makes_a_token_once(capsys: pytest.CaptureFixture[str]) -> None:
     assert len(token) >= 40 and token in out
     assert "http://192.168.1.20:8765/ask   (home network)" in out
     assert "http://100.101.102.103:8765/ask   (Tailscale/VPN)" in out
-    assert "[remote] enabled = true" in out and "never ask for confirmation" in out
+    assert "[remote] enabled = true" in out and "Approve / Cancel" in out
+    assert "/approve instead of /ask" in out and '"answer" = "yes"' in out
     remote_cli.setup(JarvisConfig(), platform, new=False, addresses=lambda: ADDRESSES)
     assert platform.keychain.values["remote-token"] == token  # kept
     remote_cli.setup(JarvisConfig(), platform, new=True, addresses=lambda: ADDRESSES)
@@ -61,6 +62,13 @@ def test_a_fixed_host_is_the_only_address(capsys: pytest.CaptureFixture[str]) ->
     out = capsys.readouterr().out
     assert "http://100.101.102.103:9000/ask" in out and "192.168.1.20" not in out
     assert "[remote] enabled = true" not in out  # already on
+
+
+def test_without_approvals_the_shortcut_is_simpler(capsys: pytest.CaptureFixture[str]) -> None:
+    config = JarvisConfig.model_validate({"remote": {"approvals": False}})
+    remote_cli.setup(config, FakePlatform(), new=False, addresses=lambda: ADDRESSES)
+    out = capsys.readouterr().out
+    assert "/approve" not in out and "never ask for confirmation" in out
 
 
 def test_off_and_status(capsys: pytest.CaptureFixture[str]) -> None:

@@ -58,6 +58,34 @@ def instructions(config: JarvisConfig, token: str, addresses: list[tuple[str, st
         )
         or f"  http://<this Mac's address>:{port}/ask"
     )
+    if config.remote.approvals:
+        approval_steps = '''
+  4. If Dictionary's "approval" has any value:
+       Choose from Menu, with the prompt Dictionary's "text":
+         Approve: Get Contents of URL, the address with /approve instead of /ask,
+                  POST, the same Authorization header, JSON: "id" = Dictionary's
+                  "approval", "answer" = "yes"
+         Cancel:  the same with "answer" = "no"
+       Get Dictionary Value "text" from that result, then Speak Text
+     Otherwise:
+       Speak Text (or Show Result): Dictionary's "text"'''
+        safety = (
+            "When a request needs your OK (sending a message, quitting an app,\n"
+            "deleting), the phone shows exactly what will happen with Approve / Cancel.\n"
+            "An approval works once, only from the phone that asked, for two minutes."
+        )
+    else:
+        approval_steps = '''
+  4. Speak Text (or Show Result): Dictionary's "text"'''
+        safety = (
+            "Requests from the phone never ask for confirmation: anything that would ask\n"
+            "(quitting an app, sending a message, deleting) is refused and left for you\n"
+            "at the Mac."
+        )
+    safety += (
+        "\nThe token crosses your Wi-Fi unencrypted, so use a network you trust, or\n"
+        "Tailscale (set [remote] host to its 100.x address)."
+    )
     return f"""\
 Address (use the one your iPhone can reach):
 {shown}
@@ -71,14 +99,10 @@ On your iPhone, open Shortcuts and make a shortcut named "Jarvis":
        Method: POST
        Headers: Authorization = Bearer {token[:6]}… (the whole token)
        Request Body: JSON, with a Text field "text" set to the Dictated Text
-  3. Get Dictionary Value: "text" from Contents of URL
-  4. Speak Text (or Show Result): the Dictionary Value
+  3. Get Dictionary from Input: Contents of URL{approval_steps}
 Then say "Hey Siri, Jarvis", or tap the shortcut.
 
-Requests from the phone never ask for confirmation: anything that would ask
-(quitting an app, sending a message, deleting) is refused and left for you
-at the Mac. The token crosses your Wi-Fi unencrypted, so use a network you
-trust, or Tailscale (set [remote] host to its 100.x address)."""
+{safety}"""
 
 
 def setup(
