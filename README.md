@@ -42,10 +42,11 @@ permission-gated actions on your computer:
   (on-device whisper.cpp); and spoken replies with the built-in macOS voices.
   Both are off by default.
 
-> **Status: version 0.11.0.** The original six phases are done, plus Phase 7
+> **Status: version 0.12.0.** The original six phases are done, plus Phase 7
 > (groundwork for Siri-style features), Phase 8 (everyday commands), Phase 9
-> (personal apps), Phase 10 (voice follow-ups and other languages) and Phase 11
-> (n8n and the iPhone). Works on macOS (Apple Silicon).
+> (personal apps), Phase 10 (voice follow-ups and other languages), Phase 11
+> (n8n and the iPhone) and Phase 12 (approvals and HTTPS for the iPhone). Works
+> on macOS (Apple Silicon).
 > Windows is planned, not implemented: see [Roadmap](#roadmap).
 
 | Phase | Scope | Status |
@@ -61,6 +62,7 @@ permission-gated actions on your computer:
 | 9 | Personal apps: Reminders, Calendar (with repeating events), Contacts, Notes, Messages, Mail; sending always asks | ✅ done |
 | 10 | Voice: answer follow-up questions by voice, other languages (speech, replies, voices); "Hey Jarvis" deferred | ✅ done |
 | 11 | Online services through your own n8n (allowlisted workflows); requests from an iPhone Shortcut, unattended (anything that asks is refused) | ✅ done |
+| 12 | Approve / Cancel on the iPhone for steps that need your OK (one-time, two-minute approvals); HTTPS with a certificate the iPhone trusts | ✅ done |
 
 **Contents:** [Quick start](#quick-start-macos-apple-silicon) ·
 [Install options and uninstall](#install-options-and-uninstall) · [Tools](#tools) ·
@@ -963,7 +965,7 @@ revision and SHA-256.
 
 ## Roadmap
 
-The original six phases and Phases 7-11 are done; [`CHANGELOG.md`](CHANGELOG.md)
+The original six phases and Phases 7-12 are done; [`CHANGELOG.md`](CHANGELOG.md)
 lists what each one added. Next, towards Siri-style features (re-run
 `jarvis eval` after each):
 

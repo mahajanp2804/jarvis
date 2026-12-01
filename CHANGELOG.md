@@ -4,6 +4,30 @@ Versions follow the development phases: `0.<phase>.<fix>` until 1.0. Dates are
 when each phase was finished. Earlier phases had no version bump; their
 entries are reconstructed from the commit history.
 
+## 0.12.0: Approvals and HTTPS for the iPhone (Phase 12, 2026-12-01)
+
+- **Approve on the phone**: when a phone request reaches a step that needs
+  your OK, the service pauses that step and answers with the question,
+  worded exactly as the Mac would show it, plus a one-time `approval` id. The
+  Shortcut's Approve / Cancel posts to `/approve`, and the step runs (or not)
+  and the final reply comes back.
+  - An approval works once, only from the address that asked, and expires
+    after two minutes; silence means no.
+  - `[remote] approvals` is on by default; off, such steps are refused at the
+    Mac as before.
+- **HTTPS for phone requests**: `jarvis remote cert` makes a certificate for
+  this Mac's addresses with the built-in `openssl` (P-256, 825 days, the most
+  iOS accepts). It writes a `Jarvis.cer` to AirDrop to the iPhone and prints
+  its fingerprint and the trust steps.
+  - With `[remote] https`, the service serves TLS 1.2+ and won't start without
+    the certificate.
+  - `jarvis remote setup` shows `https://` addresses, and `jarvis remote test`
+    trusts exactly this certificate.
+- `jarvis remote setup` explains the Shortcut's Approve / Cancel steps.
+- Tests make real certificates and check that only a client trusting them
+  connects. Approvals run end to end through a running service. 14 real-model
+  tests pass.
+
 ## 0.11.0: n8n and the iPhone (Phase 11, 2026-11-30)
 
 - **n8n workflows** (`n8n.run`): Jarvis runs the n8n workflows you list in
