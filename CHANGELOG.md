@@ -4,6 +4,18 @@ Versions follow the development phases: `0.<phase>.<fix>` until 1.0. Dates are
 when each phase was finished. Earlier phases had no version bump; their
 entries are reconstructed from the commit history.
 
+## 0.12.3: Websites open in your own browser (2026-12-02)
+
+- `apps.open_url`: "open youtube", "open github.com" or "… in Safari" opens the
+  site in your own browser, with your profile and sign-ins and no automation,
+  picked from the apps installed on this Mac. Jarvis's browser is now only for
+  reading or acting on pages. "open github.com" and "go to https://…" run
+  instantly.
+- The planner's built-in context window matches `[ai] context_length` (8192).
+- A test's sample output no longer mirrors this Mac's folder layout.
+- `jarvis eval`: 101/112 (90%), up from 97/112; "open youtube" and "open
+  github.com" now pass.
+
 ## 0.12.2: Sign in once for Jarvis's browser (2026-12-02)
 
 - `jarvis browser login [SITE]` opens Jarvis's own browser profile in a plain
