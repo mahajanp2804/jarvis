@@ -19,9 +19,10 @@ Security:
   refused with "needs your OK at the Mac". The phone can never approve.
 * **Small and boring**: one endpoint, 4 KB requests, no other paths, one
   request at a time (a busy service answers 503).
-* **Plain HTTP**: on your own Wi-Fi the token crosses the network unencrypted,
-  so use it on a network you trust, or bind ``[remote] host`` to a VPN
-  address such as Tailscale's (encrypted end to end).
+* **HTTPS** with ``[remote] https`` and a certificate from ``jarvis remote
+  cert`` (see :mod:`jarvis.runtime.remote_tls`). Without it, on your own
+  Wi-Fi the token crosses the network unencrypted: use a network you trust,
+  or bind ``[remote] host`` to a VPN address such as Tailscale's.
 """
 
 from __future__ import annotations
@@ -29,6 +30,7 @@ from __future__ import annotations
 import hmac
 import json
 import logging
+import ssl
 import threading
 import time
 from collections.abc import Callable
@@ -94,6 +96,7 @@ class RemoteServer:
         *,
         approve: Approver | None = None,
         lockout: Lockout | None = None,
+        tls: ssl.SSLContext | None = None,
     ) -> None:
         self._token = token
         self._handle = handle
@@ -124,6 +127,11 @@ class RemoteServer:
 
         self._http = ThreadingHTTPServer((host, port), RequestHandler)
         self._http.daemon_threads = True
+        self.https = tls is not None
+        if tls is not None:  # the handshake runs on each request's own thread
+            self._http.socket = tls.wrap_socket(
+                self._http.socket, server_side=True, do_handshake_on_connect=False
+            )
         self._thread: threading.Thread | None = None
 
     @property
@@ -136,7 +144,8 @@ class RemoteServer:
             target=self._http.serve_forever, name="jarvis-remote", daemon=True
         )
         self._thread.start()
-        log.info("Phone requests accepted on %s:%d", *self.address)
+        scheme = "https" if self.https else "http"
+        log.info("Phone requests accepted on %s://%s:%d", scheme, *self.address)
 
     def stop(self) -> None:
         self._http.shutdown()
