@@ -284,7 +284,10 @@ _EXAMPLES: list[tuple[str, list[tuple[dict[str, Any], str]]]] = [
 _PREFER = (
     ("projects", "projects.* for code projects"),
     ("files", "files.* for files"),
-    ("browser", "browser.* for the web"),
+    (
+        "browser",
+        "apps.open_url to show the user a website, browser.* only to read or act on a page",
+    ),
     ("terminal", "terminal.run only for development commands inside a project folder"),
     ("system", "system.* only for sound, Wi-Fi, battery and the display"),
     ("shortcuts", "shortcuts.* for other settings such as brightness or Focus"),
@@ -342,7 +345,7 @@ class PlannerSettings:
     max_steps: int = 5
     max_tokens: int = 384
     temperature: float = 0.0
-    context_tokens: int = 4096  # the model's context window, for the prompt budget
+    context_tokens: int = 8192  # the model's context window ([ai] context_length)
 
 
 # Rough characters per token for budgeting (English, JSON and paths average ~3.5).
