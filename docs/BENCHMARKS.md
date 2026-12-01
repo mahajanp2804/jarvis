@@ -83,6 +83,10 @@ arguments. The rest moved within noise: apps 11/13, files 15/15, projects
 11/14, browser 7/9, siri 25/31, vague 5/7 (a bare "quit" plans `apps.quit`,
 which asks before quitting).
 
+0.12.3 (112 requests): **101/112 (90%)**. Websites open in the user's own
+browser with `apps.open_url`, and "open youtube" and "open github.com" pass
+(browser 8/9, siri 27/31).
+
 Planning time (0.9.0): 10.6 s for the first request (it reads the system
 prompt), then a median of 1.8 s. A real-model test fails if the score drops
 below 85%. "skip this song", "what song is this?" and "mark buy milk as done"
