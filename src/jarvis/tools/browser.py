@@ -166,7 +166,10 @@ def format_snapshot(snap: dict[str, Any], max_elements: int = 40) -> str:
             "!! The page shows a CAPTCHA, bot check or block page: the user must handle it."
         )
     if snap.get("login"):
-        lines.append("Note: the page has a password field (the user must log in themselves).")
+        lines.append(
+            "Note: the page has a password field (the user must log in themselves; "
+            "`jarvis browser login SITE` opens Jarvis's browser for that)."
+        )
     text = str(snap.get("text", ""))
     more = int(snap.get("text_length", len(text))) - len(text)
     lines.append("Text:\n" + text + (f"\n[… {more} more characters]" if more > 0 else ""))

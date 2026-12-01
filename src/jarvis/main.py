@@ -34,6 +34,7 @@ from pathlib import Path
 
 from jarvis import (
     __version__,
+    browser_cli,
     memory_cli,
     model_cli,
     n8n_cli,
@@ -248,6 +249,13 @@ def build_parser() -> argparse.ArgumentParser:
         "token", parents=[common], help="save n8n's auth token in the Keychain (asks for it)"
     )
     n8n_token.add_argument("--delete", action="store_true", help="remove the saved token")
+
+    browser = sub.add_parser("browser", parents=[common], help="Jarvis's browser profile")
+    browser_sub = browser.add_subparsers(dest="browser_command", required=True, metavar="ACTION")
+    browser_login = browser_sub.add_parser(
+        "login", parents=[common], help="sign in to sites once in Jarvis's browser profile"
+    )
+    browser_login.add_argument("site", nargs="?", help="e.g. github.com (default: Google)")
 
     remote = sub.add_parser("remote", parents=[common], help="requests from your iPhone")
     remote_sub = remote.add_subparsers(dest="remote_command", required=True, metavar="ACTION")
@@ -650,6 +658,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         _print_error(exc)
         return EXIT_ERROR
 
+    if args.command == "browser":
+        return browser_cli.login(config, args.site)
     if args.command == "remote":
         if args.remote_command == "setup":
             return remote_cli.setup(config, platform, new=args.new)
