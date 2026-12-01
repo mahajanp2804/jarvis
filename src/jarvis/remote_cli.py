@@ -21,7 +21,6 @@ from jarvis.runtime.remote_tls import (
     CertificateError,
     CertificateFiles,
     default_files,
-    fingerprint,
     make_certificate,
 )
 
@@ -150,20 +149,27 @@ def cert(
     files: CertificateFiles | None = None,
     addresses: Callable[[], list[tuple[str, str]]] = local_addresses,
 ) -> int:
-    """Make (or show) the HTTPS certificate, and explain how the iPhone trusts it."""
+    """Sign a server certificate for this Mac's addresses (making the authority the iPhone
+    trusts the first time, or with ``new``), and explain how the iPhone trusts it."""
     files = files or default_files()
-    if files.exist() and not new:
-        print("Using the certificate already made (`jarvis remote cert --new` replaces it).\n")
-        printed = fingerprint(files.der.read_bytes()) if files.der.is_file() else "unknown"
-    else:
-        names = ["127.0.0.1", *_addresses_for(config, addresses())]
-        try:
-            printed = make_certificate(files, names)
-        except CertificateError as exc:
-            print(f"Error: {exc.message}", file=sys.stderr)
-            return EXIT_ERROR
-        print(f"Made a certificate for {', '.join(dict.fromkeys(names))}.\n")
+    first_time = new or not files.ca_cert.is_file()
+    names = ["127.0.0.1", *_addresses_for(config, addresses())]
+    try:
+        printed = make_certificate(files, names, new_authority=new)
+    except CertificateError as exc:
+        print(f"Error: {exc.message}", file=sys.stderr)
+        return EXIT_ERROR
+    print(f"Signed a server certificate for {', '.join(dict.fromkeys(names))}.")
+    if not first_time:
+        print(
+            "Your iPhone already trusts the Jarvis certificate authority (fingerprint\n"
+            f"{printed}), so there's nothing to do on the phone. Restart the service:\n"
+            "`jarvis service restart`. (`jarvis remote cert --new` makes a new authority.)"
+        )
+        return EXIT_OK
     print(f"""\
+Made a new "Jarvis on this Mac" certificate authority for your iPhone to trust.
+
 File for the iPhone: {files.der}
 SHA-256 fingerprint: {printed}
 
@@ -175,8 +181,8 @@ On your iPhone:
   4. In the Shortcut, change http:// to https:// in both addresses.
 Then set [remote] https = true and run `jarvis service restart`.
 
-If this Mac's address changes (another Wi-Fi network), make a new certificate
-with `jarvis remote cert --new` and trust it again.""")
+If this Mac's address changes (another Wi-Fi network), run `jarvis remote cert`
+again: it signs a new server certificate, and the iPhone needs nothing new.""")
     return EXIT_OK
 
 
@@ -227,7 +233,7 @@ def self_test(
     url = f"{scheme}://{target}:{config.remote.port}/ask"
     context = None
     if config.remote.https:  # trust exactly this Mac's certificate
-        context = ssl.create_default_context(cafile=str((files or default_files()).cert))
+        context = ssl.create_default_context(cafile=str((files or default_files()).ca_cert))
     request = urllib.request.Request(  # noqa: S310 - http(s) to this Mac's own endpoint
         url,
         data=json.dumps({"text": "help"}).encode("utf-8"),

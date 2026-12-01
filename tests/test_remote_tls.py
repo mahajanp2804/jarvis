@@ -33,6 +33,7 @@ def test_https_with_a_certificate_for_this_address(tmp_path: Path) -> None:
     printed = make_certificate(files, ["127.0.0.1", "192.168.1.20"])
     assert printed == fingerprint(files.der.read_bytes())
     assert stat.S_IMODE(files.key.stat().st_mode) == 0o600
+    assert stat.S_IMODE(files.ca_key.stat().st_mode) == 0o600
     assert stat.S_IMODE(files.directory.stat().st_mode) == 0o700
 
     server = RemoteServer(
@@ -47,7 +48,8 @@ def test_https_with_a_certificate_for_this_address(tmp_path: Path) -> None:
             data=json.dumps({"text": "help"}).encode(),
             headers={"Authorization": "Bearer tok-1", "Content-Type": "application/json"},
         )
-        trusting = ssl.create_default_context(cafile=str(files.cert))
+        trusting = ssl.create_default_context(cafile=str(files.ca_cert))
+        trusting.verify_flags |= ssl.VERIFY_X509_STRICT  # as strict as newer Pythons
         with urllib.request.urlopen(request, timeout=10, context=trusting) as response:  # noqa: S310
             assert json.load(response) == {"text": "Did: help"}
         with pytest.raises(urllib.error.URLError, match="CERTIFICATE_VERIFY_FAILED"):
@@ -62,6 +64,7 @@ def test_missing_or_broken_certificates_are_explained(tmp_path: Path) -> None:
         server_context(files)
     assert info.value.hint and "jarvis remote cert" in info.value.hint
     files.directory.mkdir()
+    files.ca_cert.write_text("not a certificate")
     files.cert.write_text("not a certificate")
     files.key.write_text("not a key")
     with pytest.raises(CertificateError, match="can't be used"):
@@ -70,7 +73,7 @@ def test_missing_or_broken_certificates_are_explained(tmp_path: Path) -> None:
         make_certificate(files, [])
 
 
-def test_cert_command_makes_once_and_explains(
+def test_cert_command_keeps_the_authority_the_phone_trusts(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     from jarvis import remote_cli
@@ -81,12 +84,16 @@ def test_cert_command_makes_once_and_explains(
     assert remote_cli.cert(JarvisConfig(), new=False, files=files, addresses=lambda: addresses) == 0
     out = capsys.readouterr().out
     first = fingerprint(files.der.read_bytes())
-    assert "Made a certificate for 127.0.0.1, 192.168.1.20" in out and first in out
+    assert "Signed a server certificate for 127.0.0.1, 192.168.1.20" in out and first in out
     assert "Certificate Trust Settings" in out and "[remote] https = true" in out
-    remote_cli.cert(JarvisConfig(), new=False, files=files, addresses=lambda: addresses)
-    assert fingerprint(files.der.read_bytes()) == first  # kept
-    remote_cli.cert(JarvisConfig(), new=True, files=files, addresses=lambda: addresses)
-    assert fingerprint(files.der.read_bytes()) != first  # replaced
+    server_cert = files.cert.read_text()
+    moved = [("10.0.0.7", "home network")]  # another Wi-Fi network
+    remote_cli.cert(JarvisConfig(), new=False, files=files, addresses=lambda: moved)
+    out = capsys.readouterr().out
+    assert fingerprint(files.der.read_bytes()) == first  # same authority: nothing to redo
+    assert files.cert.read_text() != server_cert and "nothing to do on the phone" in out
+    remote_cli.cert(JarvisConfig(), new=True, files=files, addresses=lambda: moved)
+    assert fingerprint(files.der.read_bytes()) != first  # a new authority
 
 
 def test_self_test_over_https(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
