@@ -83,7 +83,7 @@ def test_self_test_talks_to_the_endpoint(capsys: pytest.CaptureFixture[str]) -> 
         port = int(sock.getsockname()[1])
     server = RemoteServer(
         "127.0.0.1", port, lambda: platform.keychain.get("remote-token"),
-        lambda text: (200, f"Jarvis can help with: {text}"),
+        lambda text, client: (200, {"text": f"Jarvis can help with: {text}"}),
     )  # fmt: skip
     server.start()
     try:
