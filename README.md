@@ -16,7 +16,7 @@ permission-gated actions on your computer:
   without AI.
 * A local GGUF model (Qwen3-4B via `llama-cpp-python`, on the Metal GPU) plans
   everything else in rounds: it chooses tools, sees their results, and continues.
-  For example, "open my Stock Price Predictor project and run it" becomes find
+  For example, "open my Recipe Book Planner project and run it" becomes find
   the project → inspect how it runs → start it → check that the server is up.
 * It works with **apps, files, code projects, the terminal, the browser** and
   (opt-in) **the screen**. The model can only *propose* tool calls. Every action
@@ -92,7 +92,7 @@ Things to try:
 
 ```text
 open my web browser and the notes app
-open my Stock Price Predictor project and run it
+open my Recipe Book Planner project and run it
 what's on the todo list on my desktop?
 organize my downloads folder by type
 search the web for llama.cpp metal performance
