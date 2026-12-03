@@ -65,6 +65,7 @@ permission-gated actions on your computer:
 | 12 | Approve / Cancel on the iPhone for steps that need your OK (one-time, two-minute approvals); HTTPS with a certificate the iPhone trusts | ✅ done |
 
 **Contents:** [Quick start](#quick-start-macos-apple-silicon) ·
+[Connect your own data](#connect-your-own-data) ·
 [Install options and uninstall](#install-options-and-uninstall) · [Tools](#tools) ·
 [Memory and workflows](#memory-and-workflows) · [Voice](#voice) ·
 [Everyday commands](#everyday-commands) · [Personal apps](#personal-apps) · [n8n](#online-services-n8n) · [iPhone](#from-your-iphone) · [Architecture](#architecture) · [Security model](#security-model) ·
@@ -148,6 +149,25 @@ Other commands: `jarvis apps list|open|quit`, `jarvis model info|check|download`
 
 Exit codes: `0` success or dry run, `1` error, `3` not executed (denied,
 cancelled, needs clarification, or not understood), `130` interrupted.
+
+## Connect your own data
+
+Jarvis works with your data where it already lives on your Mac. Nothing is
+uploaded or copied, and there's no account to create. The full walkthrough,
+including how to disconnect each one, is in
+[`docs/YOUR_DATA.md`](docs/YOUR_DATA.md).
+
+| Your data | How to connect it |
+|---|---|
+| Files and code projects | Works in your home folder out of the box. Add folders or drives with `[files] read_roots`, `write_roots` and `project_roots`; hide private ones with `blocked_paths` |
+| Reminders, Calendar, Contacts, Notes, Messages, Mail | Allow each app when macOS asks. For Google, Microsoft or other accounts, add them in System Settings > Internet Accounts, so they show up in those apps |
+| "Mom", "my manager" | Add related names to your own card in Contacts |
+| Music, HomeKit, Focus, brightness | Your Music library; anything else through an Apple Shortcut (`[shortcuts] trusted` to skip the question) |
+| Websites Jarvis reads | `jarvis browser login [site]` once. Opening a site uses your own signed-in browser |
+| Slack, Notion and other online services | Your own n8n, with the workflows listed in `[n8n]` |
+| Facts about you | "remember that my editor is Visual Studio Code" |
+| Weather, language | `[weather] location`, `[voice] language` |
+| Your iPhone | `jarvis remote setup` |
 
 ## Install options and uninstall
 
