@@ -140,7 +140,7 @@ jarvis voice voices|say "…"         # spoken replies: list voices, hear the co
 jarvis voice say --voice Tara "…"   # try another voice without changing the config
 jarvis voice download|listen        # push-to-talk: model, and a microphone test
 jarvis voice benchmark              # speech-to-text accuracy and speed, no microphone
-jarvis eval                         # planner accuracy on 92 fixed test requests (nothing runs)
+jarvis eval                         # planner accuracy on 112 fixed test requests (nothing runs)
 jarvis voice transcribe FILE.wav    # transcribe a 16 kHz mono WAV
 ```
 
@@ -886,7 +886,7 @@ scripts/check_package.sh                     # build the wheel, install it clean
 
 **CI** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs lint, strict
 types, the suite and the packaging check on every push: on Apple Silicon macOS
-with Python 3.11 and 3.14, and the shared core on Linux (615 tests pass there
+with Python 3.11 and 3.14, and the shared core on Linux (1,006 tests pass there
 with no platform adapter, evidence that the core is portable).
 
 * The unit tests use an in-memory app platform, a throwaway home folder and a
@@ -1029,7 +1029,7 @@ lists what each one added. Next, towards Siri-style features (re-run
   likely engine is openWakeWord, which only listens for the phrase and never
   transcribes other speech.
 
-* **Windows**, milestones W0–W6 in [`docs/WINDOWS.md`](docs/WINDOWS.md),
+* **Windows**, milestones W0–W8 in [`docs/WINDOWS.md`](docs/WINDOWS.md),
   starting with a `windows-latest` CI job for the core.
 * A live-microphone accuracy check for push-to-talk, and the macOS
   microphone permission for the background service.
@@ -1038,10 +1038,25 @@ lists what each one added. Next, towards Siri-style features (re-run
 
 ## Windows
 
-Not supported yet, and not tested on Windows. [`docs/WINDOWS.md`](docs/WINDOWS.md)
-is the roadmap. It covers what already runs without macOS (the core, verified
-on Linux CI), the POSIX assumptions left in shared code, milestones with exit
-criteria, and the adapter plan for the service, tools, memory and voice.
+Not supported yet, and not tested on Windows. If you'd like to make Jarvis
+work there, [`docs/WINDOWS.md`](docs/WINDOWS.md) is the path:
+
+* **How the code is split:** everything that touches the operating system
+  goes through one adapter class (`src/jarvis/platforms/base.py`). The rest
+  already runs without macOS: CI runs the tests on Linux, which has no
+  adapter.
+* **Setting up a Windows machine** to develop on, and what fails today.
+* **Nine milestones in order**, W0 to W8: the core, apps and files, the
+  terminal, the background service, local AI and voice, everyday commands,
+  personal data, the iPhone and browser, then an installer. Each one says what
+  to build and how to tell it's done.
+* **What to use on Windows for each Mac feature**, for example Task Scheduler
+  for starting at sign-in, Credential Manager for the Keychain, and Outlook or
+  Microsoft Graph for Calendar, Contacts and Mail.
+* **The security rules a port must keep**: no shell, confirmations, and
+  sending always asks.
+
+Jarvis has no licence yet, so open an issue before starting a port.
 
 ## Licence
 
